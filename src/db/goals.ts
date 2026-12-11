@@ -164,7 +164,7 @@ export async function seedPresetsOnce() {
 
 /** Pone el tema a las metas de las listas incluidas que se agregaron antes de que existieran los temas. */
 export async function backfillCategories() {
-  const { GOAL_PRESETS, PREVIOUS_DETAILS } = await import('@/domain/goalPresets');
+  const { GOAL_PRESETS, PREVIOUS_DETAILS, PREVIOUS_CAUTIONS } = await import('@/domain/goalPresets');
   const norm = (t: string) => t.trim().toLowerCase();
   const byText = new Map(GOAL_PRESETS.flatMap((p) => p.items.map((i) => [norm(i.text), i] as const)));
   const prev = new Map(Object.entries(PREVIOUS_DETAILS).map(([t, d]) => [norm(t), d]));
@@ -180,6 +180,7 @@ export async function backfillCategories() {
       next.detail = item.detail;
       next.caution = item.caution;
     }
+    if (g.caution && PREVIOUS_CAUTIONS[item.text]?.includes(g.caution)) next.caution = item.caution;
     if (next.category !== g.category || next.detail !== g.detail || next.caution !== g.caution) changed.push(next);
   }
   if (changed.length) await db.goals.bulkPut(changed);

@@ -2,49 +2,43 @@
  * Estructura principal: encabezado, contenido según la ruta y navegación inferior.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { BarChart3, CalendarDays, Home, Mic, NotebookPen, Settings as SettingsIcon, Sprout } from 'lucide-react';
+import { ChefHat, Home, ListChecks, PlaySquare, Plus, Settings as SettingsIcon, ShoppingCart } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
-import { getDb, getMode, writeMode } from '@/db/db';
-import { cleanOrphanPhotos, updateSettings } from '@/db/repo';
-import { seedDemo } from '@/db/demo';
+import { deleteLegacyDemoDb, getDb } from '@/db/db';
+import { updateSettings } from '@/db/repo';
+import { seedStarterContent } from '@/db/seed';
 import { navigate, useRoute } from '@/lib/router';
 import { useSettings } from '@/lib/hooks';
 import { applyTheme } from '@/lib/theme';
-import { useReminderScheduler } from '@/lib/reminders';
+import { sharedVideoFromLocation } from '@/lib/share';
 import { Button, ConfirmProvider, ToastProvider, cx } from '@/components/ui';
-import { EntryProvider } from '@/features/entries/EntryProvider';
 import { Logo } from '@/components/Logo';
-import { TodayScreen } from '@/features/today/TodayScreen';
-import { DiaryScreen } from '@/features/diary/DiaryScreen';
-import { ToleranceScreen } from '@/features/tolerance/ToleranceScreen';
-import { PatternsScreen } from '@/features/patterns/PatternsScreen';
-import { CalendarScreen } from '@/features/calendar/CalendarScreen';
-import { ReportScreen } from '@/features/reports/ReportScreen';
-import { SettingsScreen } from '@/features/settings/SettingsScreen';
-import { AssistantScreen } from '@/features/assistant/AssistantScreen';
-import { FastingScreen } from '@/features/fasting/FastingScreen';
+import { HomeScreen } from '@/features/home/HomeScreen';
+import { VideosScreen } from '@/features/videos/VideosScreen';
+import { VideoDetailScreen } from '@/features/videos/VideoDetailScreen';
+import { AddVideoScreen } from '@/features/videos/AddVideoScreen';
+import { RecipesScreen } from '@/features/recipes/RecipesScreen';
+import { RecipeDetailScreen } from '@/features/recipes/RecipeDetailScreen';
 import { GoalsScreen } from '@/features/goals/GoalsScreen';
-import { seedPresetsOnce } from '@/db/goals';
-import { useFastingNotifier } from '@/lib/fastingNotifier';
-import { useCustomReminderScheduler } from '@/lib/customReminderScheduler';
-import { Onboarding } from '@/features/settings/Onboarding';
-import { ReminderBanner } from '@/features/settings/ReminderBanner';
+import { ShoppingScreen } from '@/features/shopping/ShoppingScreen';
+import { SettingsScreen } from '@/features/settings/SettingsScreen';
+import { Welcome } from '@/features/home/Welcome';
+
+export const APP_NAME = 'Vitalia';
 
 const TABS = [
-  { path: '/hoy', label: 'Hoy', icon: Home },
-  { path: '/diario', label: 'Diario', icon: NotebookPen },
-  { path: '/tolerancia', label: 'Tolerancia', icon: Sprout },
-  { path: '/patrones', label: 'Patrones', icon: BarChart3 },
-  { path: '/calendario', label: 'Calendario', icon: CalendarDays },
+  { path: '/inicio', label: 'Inicio', icon: Home },
+  { path: '/videos', label: 'Videos', icon: PlaySquare },
+  { path: '/recetas', label: 'Recetas', icon: ChefHat },
+  { path: '/metas', label: 'Metas', icon: ListChecks },
+  { path: '/compras', label: 'Compras', icon: ShoppingCart },
 ];
 
 export function App() {
   return (
     <ToastProvider>
       <ConfirmProvider>
-        <EntryProvider>
-          <Shell />
-        </EntryProvider>
+        <Shell />
       </ConfirmProvider>
     </ToastProvider>
   );
@@ -54,11 +48,6 @@ function Shell() {
   const route = useRoute();
   const settings = useSettings();
   const [ready, setReady] = useState(false);
-  const mode = getMode();
-
-  useReminderScheduler();
-  useFastingNotifier();
-  useCustomReminderScheduler();
 
   useEffect(() => applyTheme(settings.theme), [settings.theme]);
   useEffect(() => {
@@ -69,98 +58,86 @@ function Shell() {
     return () => mq.removeEventListener('change', on);
   }, [settings.theme]);
 
-  // Arranque: abrir base, sembrar demo si corresponde, limpiar fotos huérfanas.
+  // Arranque: abrir base, contenido inicial y video compartido desde otra app.
   useEffect(() => {
     (async () => {
       try {
-        const db = getDb();
-        await db.open();
-        if (mode === 'demo' && (await db.meals.count()) === 0) await seedDemo(db);
-        void cleanOrphanPhotos().catch(() => undefined);
-        if (mode === 'real') await seedPresetsOnce().catch(() => undefined);
+        const shared = sharedVideoFromLocation();
+        if (shared) navigate(`/agregar?url=${encodeURIComponent(shared)}`, { replace: true });
+        await getDb().open();
+        deleteLegacyDemoDb();
+        await seedStarterContent().catch(() => undefined);
         // Pedir almacenamiento persistente para que el navegador no borre los datos por falta de espacio.
         if (navigator.storage?.persist && !(await navigator.storage.persisted?.())) void navigator.storage.persist();
       } finally {
         setReady(true);
       }
     })();
-  }, [mode]);
+  }, []);
 
-  const root = route.segments[0] ?? 'hoy';
+  const root = route.segments[0] ?? 'inicio';
+  const sub = route.segments[1];
   let screen: ReactNode;
   switch (root) {
-    case 'diario':
-      screen = <DiaryScreen tab={route.segments[1]} />;
+    case 'videos':
+      screen = sub ? <VideoDetailScreen id={sub} /> : <VideosScreen topic={route.query.get('tema') ?? undefined} />;
       break;
-    case 'tolerancia':
-      screen = <ToleranceScreen foodKey={route.segments[1]} />;
+    case 'agregar':
+      screen = <AddVideoScreen url={route.query.get('url') ?? undefined} videoId={route.query.get('video') ?? undefined} />;
       break;
-    case 'patrones':
-      screen = <PatternsScreen />;
-      break;
-    case 'calendario':
-      screen = <CalendarScreen day={route.query.get('dia') ?? undefined} />;
-      break;
-    case 'informe':
-      screen = <ReportScreen days={Number(route.query.get('dias')) || 30} />;
-      break;
-    case 'ayuno':
-      screen = <FastingScreen />;
+    case 'recetas':
+      screen = sub ? <RecipeDetailScreen videoId={sub} /> : <RecipesScreen />;
       break;
     case 'metas':
       screen = <GoalsScreen />;
       break;
-    case 'asistente':
-      screen = <AssistantScreen />;
+    case 'compras':
+      screen = <ShoppingScreen />;
       break;
     case 'ajustes':
       screen = <SettingsScreen />;
       break;
     default:
-      screen = <TodayScreen newEntry={route.query.get('nuevo') ?? undefined} />;
+      screen = <HomeScreen />;
   }
 
-  const isReport = root === 'informe';
+  const tabRoot = root === 'agregar' ? 'videos' : TABS.some((t) => t.path === `/${root}`) ? root : root === 'ajustes' ? '' : 'inicio';
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col">
-      {mode === 'demo' && <DemoBanner />}
-      {!isReport && (
-        <header className="no-print sticky top-0 z-30 flex items-center justify-between bg-bg/85 px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-md">
-          <button type="button" onClick={() => navigate('/hoy')} className="flex items-center gap-2" aria-label="DIGESTA, ir a Hoy">
-            <Logo className="size-8" />
-            <span className="text-lg font-extrabold tracking-tight">DIGESTA</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/ajustes')}
-            aria-label="Ajustes, privacidad y copias de seguridad"
-            className={cx('inline-flex size-11 items-center justify-center rounded-full transition hover:bg-surface-2', root === 'ajustes' ? 'bg-primary-soft text-primary' : 'text-muted')}
-          >
-            <SettingsIcon size={22} />
-          </button>
-        </header>
-      )}
-      <main className={cx('flex-1 px-4', isReport ? 'pb-10' : root === 'asistente' ? 'pb-[calc(4.5rem+env(safe-area-inset-bottom))]' : 'pb-36')}>{ready ? screen : <Loading />}</main>
-      {!isReport && <BottomNav active={root} />}
-      {ready && !isReport && root !== 'asistente' && root !== 'ajustes' && root !== 'hoy' && <VoiceFab />}
-      {ready && !settings.disclaimerAccepted && <Onboarding onAccept={() => updateSettings({ disclaimerAccepted: true })} />}
+      <header className="sticky top-0 z-30 flex items-center justify-between bg-bg/85 px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-md">
+        <button type="button" onClick={() => navigate('/inicio')} className="flex items-center gap-2" aria-label={`${APP_NAME}, ir al inicio`}>
+          <Logo className="size-8" />
+          <span className="text-lg font-extrabold tracking-tight">{APP_NAME}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate('/ajustes')}
+          aria-label="Ajustes, inteligencia artificial y copias de seguridad"
+          className={cx('inline-flex size-11 items-center justify-center rounded-full transition hover:bg-surface-2', root === 'ajustes' ? 'bg-primary-soft text-primary' : 'text-muted')}
+        >
+          <SettingsIcon size={22} />
+        </button>
+      </header>
+      <main className="flex-1 px-4 pb-36">{ready ? screen : <Loading />}</main>
+      <BottomNav active={tabRoot} />
+      {ready && root !== 'agregar' && root !== 'ajustes' && <AddFab />}
+      {ready && !settings.welcomed && <Welcome onClose={() => updateSettings({ welcomed: true })} />}
       <UpdatePrompt />
-      <ReminderBanner />
     </div>
   );
 }
 
-/** Botón flotante para hablar con el asistente desde cualquier pantalla. */
-function VoiceFab() {
+/** Botón flotante para agregar un video desde cualquier pantalla. */
+function AddFab() {
   return (
     <a
-      href="#/asistente"
-      aria-label="Contar por voz al asistente"
-      title="Contar por voz"
-      className="no-print fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 flex size-14 items-center justify-center rounded-full bg-primary text-on-primary shadow-2xl transition active:scale-95"
+      href="#/agregar"
+      aria-label="Agregar un video"
+      title="Agregar video"
+      className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 flex size-14 items-center justify-center rounded-full bg-primary text-on-primary shadow-2xl transition active:scale-95"
     >
-      <Mic size={26} />
+      <Plus size={28} />
     </a>
   );
 }
@@ -168,14 +145,14 @@ function VoiceFab() {
 function Loading() {
   return (
     <div className="flex h-64 items-center justify-center text-muted" role="status">
-      Cargando tu diario…
+      Cargando…
     </div>
   );
 }
 
 function BottomNav({ active }: { active: string }) {
   return (
-    <nav aria-label="Navegación principal" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+    <nav aria-label="Navegación principal" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
       <ul className="mx-auto flex max-w-2xl">
         {TABS.map((t) => {
           const sel = `/${active}` === t.path;
@@ -200,25 +177,6 @@ function BottomNav({ active }: { active: string }) {
   );
 }
 
-function DemoBanner() {
-  return (
-    <div className="no-print sticky top-0 z-40 flex items-center justify-between gap-2 bg-mid px-4 py-2 text-[13px] font-semibold text-white">
-      <span>Modo demostración: estos datos son ficticios y están separados de los tuyos.</span>
-      <button
-        type="button"
-        className="shrink-0 rounded-lg bg-white/20 px-2 py-1 font-bold"
-        onClick={() => {
-          writeMode('real');
-          window.location.hash = '#/hoy';
-          window.location.reload();
-        }}
-      >
-        Salir
-      </button>
-    </div>
-  );
-}
-
 /** Aviso cuando hay una nueva versión de la app (service worker). */
 function UpdatePrompt() {
   const {
@@ -232,8 +190,8 @@ function UpdatePrompt() {
   });
   if (!needRefresh) return null;
   return (
-    <div className="no-print fixed inset-x-4 bottom-24 z-[65] mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-text p-3 text-bg shadow-2xl" role="alert">
-      <span className="flex-1 text-sm font-semibold">Hay una nueva versión de DIGESTA.</span>
+    <div className="fixed inset-x-4 bottom-24 z-[65] mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-text p-3 text-bg shadow-2xl" role="alert">
+      <span className="flex-1 text-sm font-semibold">Hay una nueva versión de {APP_NAME}.</span>
       <Button size="sm" variant="soft" onClick={() => updateServiceWorker(true)}>
         Actualizar
       </Button>
@@ -243,4 +201,3 @@ function UpdatePrompt() {
     </div>
   );
 }
-

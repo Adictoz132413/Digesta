@@ -1,7 +1,7 @@
-/** Conexión opcional del asistente con una IA real (Claude, de Anthropic). */
+/** Conexión con la IA (Claude, de Anthropic) para sacar lo importante de los videos. */
 import { ExternalLink, Eye, EyeOff, Sparkles } from 'lucide-react';
 import { useState } from 'react';
-import { AI_MODELS, AiError, readAiPrefs, testAi, writeAiPrefs, type AiPrefs } from '@/voice/ai';
+import { AI_MODELS, AiError, readAiPrefs, testAi, writeAiPrefs, type AiPrefs } from '@/ai/ai';
 import { Button, Card, SectionTitle, Switch, cx, inputClass, useToast } from '@/components/ui';
 
 export function AiSection() {
@@ -25,17 +25,16 @@ export function AiSection() {
         <div className="flex gap-3">
           <Sparkles className="mt-0.5 shrink-0 text-primary" size={22} />
           <p className="text-sm leading-relaxed text-muted">
-            Conecta el asistente a <strong className="text-text">Claude</strong>, la IA de Anthropic, para que entienda frases largas, enredadas o con errores del micrófono. Sin IA, el asistente usa reglas dentro del teléfono.
+            Con <strong className="text-text">Claude</strong>, la IA de Anthropic, Vitalia saca de cada video el resumen, las metas para cumplir y las recetas con ingredientes y pasos. Sin IA puedes guardar los videos y escribir tus notas y recetas a mano.
           </p>
         </div>
 
         <div className="mt-3 rounded-2xl bg-surface-2 p-3 text-sm leading-relaxed">
           <p className="font-semibold">Qué se envía</p>
           <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">
-            <li>Sólo la frase que dictas o escribes, la fecha y hora, el borrador de esa conversación y la pregunta pendiente.</li>
-            <li>Nunca tu diario guardado, fotos, copias ni informes: las preguntas sobre tu diario se responden en el teléfono.</li>
-            <li>Va directo de tu teléfono a Anthropic con tu propia clave; DIGESTA no tiene servidores.</li>
-            <li>Sin internet, o si la IA falla, el asistente sigue funcionando con las reglas locales.</li>
+            <li>Sólo el texto que pegas para analizar (la transcripción del video) y su título.</li>
+            <li>Nunca tus metas, notas, recetas guardadas ni copias de seguridad.</li>
+            <li>Va directo de tu teléfono a Anthropic con tu propia clave; Vitalia no tiene servidores.</li>
           </ul>
         </div>
 
@@ -45,8 +44,8 @@ export function AiSection() {
             update({ enabled });
             if (enabled && !keyOk) toast('Pega tu clave de Anthropic para activarla', { tone: 'info' });
           }}
-          label="Usar IA en el asistente"
-          description={prefs.enabled && keyOk ? 'Activa' : prefs.enabled ? 'Falta la clave' : 'Desactivada: todo se interpreta en el teléfono'}
+          label="Usar IA para analizar videos"
+          description={prefs.enabled && keyOk ? 'Activa' : prefs.enabled ? 'Falta la clave' : 'Desactivada'}
         />
 
         <label className="mt-2 block text-sm font-semibold" htmlFor="ai-key">

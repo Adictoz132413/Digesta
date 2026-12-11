@@ -4,12 +4,15 @@
  * advertencias informan, no prohíben.
  */
 import { PINEALON_CAUTION, type GoalInput } from '@/db/goals';
+import type { VideoTopic } from '@/domain/types';
 
 export interface GoalPreset {
   source: string;
   sourceUrl: string;
   /** De dónde salió el contenido de la lista. */
   basis: string;
+  /** Datos del video para la biblioteca (sólo lo que dice el video). */
+  video: { channel: string; topic: VideoTopic; summary: string; keyPoints: string[] };
   items: Omit<GoalInput, 'source' | 'sourceUrl'>[];
 }
 
@@ -20,6 +23,20 @@ export const GOAL_PRESETS: GoalPreset[] = [
     source: 'Dr. Norwitz · Sanar el intestino en 30 días',
     sourceUrl: 'https://www.youtube.com/watch?v=ndEfyeoq95w',
     basis: 'Resumen del video «How To Heal 20 Years of Gut Damage in 30 Days».',
+    video: {
+      channel: 'Nick Norwitz MD PhD',
+      topic: 'Intestino',
+      summary:
+        'El Dr. Norwitz, que tuvo enfermedad inflamatoria intestinal, cuenta su enfoque para recuperar la salud del intestino: herramientas gratis (respiración y horario para comer), principios de alimentación (fermentados antes que fibra) y un grupo de péptidos.',
+      keyPoints: [
+        'El «suspiro fisiológico» activa el nervio vago y ayuda a producir mucina que nutre las bacterias del intestino.',
+        'Dejar 12 horas sin comer y no comer 3 horas antes de dormir le da tiempo al intestino para repararse.',
+        'Los fermentados (chucrut, kimchi y kéfir, mejor de oveja o cabra) bajan la inflamación de forma más constante que la fibra.',
+        'En enfermedad inflamatoria intestinal grave, las dietas sin fibra han dado buenos resultados en muchos pacientes.',
+        'Algunos probióticos podrían ayudar a atrapar microplásticos en el intestino.',
+        'Péptidos: BPC-157 (en ayunas) para reparar el revestimiento, larazotida (15 min antes de comer) contra la permeabilidad y KPV contra la inflamación.',
+      ],
+    },
     items: [
       {
         text: 'Hacer el «suspiro fisiológico»',
@@ -38,7 +55,7 @@ export const GOAL_PRESETS: GoalPreset[] = [
         text: 'Considerar una dieta sin fibra (sólo en enfermedad inflamatoria intestinal grave)',
         category: 'Alimentación',
         detail: 'El video lo menciona para casos graves de EII (min. 9:32).',
-        caution: 'Quitar la fibra sin indicación puede empeorar el estreñimiento y la microbiota. Hazlo sólo con tu médico o nutricionista, y anota cómo te va en el diario.',
+        caution: 'Quitar la fibra sin indicación puede empeorar el estreñimiento y la microbiota. Hazlo sólo con tu médico o nutricionista.',
       },
       {
         text: 'Tomar los probióticos específicos que recomienda',
@@ -73,6 +90,20 @@ export const GOAL_PRESETS: GoalPreset[] = [
     source: 'Dr. Norwitz · Dormir mejor (calidad antes que horas)',
     sourceUrl: 'https://www.youtube.com/watch?v=cgnfJtLc_pY',
     basis: 'Transcripción del video «How Much Sleep Do You Really Need?».',
+    video: {
+      channel: 'Nick Norwitz MD PhD',
+      topic: 'Sueño',
+      summary:
+        'Importa más la calidad del sueño que las horas: se puede sacar más de 6 horas que de 8. El sueño profundo «lava» el cerebro (sistema glinfático) y el REM consolida la memoria y procesa las emociones. Da herramientas para mejorar los dos.',
+      keyPoints: [
+        'Base: horario de sueño constante, sol en la mañana y poca luz brillante en la noche.',
+        'Magnesio L-treonato: 1 a 2 g, de 30 a 60 minutos antes de dormir, para el sueño profundo.',
+        'Dormir de lado: en roedores mejora la limpieza del cerebro; en personas no está probado.',
+        'Luz y sonido a 40 Hz (ritmo gamma): en ratones ayudó a limpiar el cerebro; en personas sólo hay estudios de seguridad.',
+        'Pinealon: péptido de tres aminoácidos que, según él, mejora el sueño REM; lo toma por boca.',
+        'No obsesionarse con medir el sueño: controla lo que puedes controlar.',
+      ],
+    },
     items: [
       { text: 'Mantener un horario de sueño constante', category: 'Sueño', detail: 'Min. 8:40.' },
       { text: 'Tomar sol en la mañana', category: 'Sueño', detail: 'Min. 8:40.' },
@@ -110,6 +141,19 @@ export const GOAL_PRESETS: GoalPreset[] = [
     source: 'Dr. Norwitz · El nervio vago contra la inflamación',
     sourceUrl: 'https://www.youtube.com/watch?v=uSJxTYX8YBA',
     basis: 'Transcripción del video «The Gut Health Trick I Wish I Knew 10 Years Ago».',
+    video: {
+      channel: 'Nick Norwitz MD PhD',
+      topic: 'Mente y estrés',
+      summary:
+        'El nervio vago conecta el cerebro con el intestino y funciona como un regulador de la inflamación. El estrés baja su actividad y empeora la inflamación intestinal; activarlo la calma. Da tres herramientas para usarlo a tu favor.',
+      keyPoints: [
+        'En ratones con colitis, el estrés volvió mortal la inflamación; estimular el nervio vago la revirtió.',
+        'Un estimulador del nervio vago fue aprobado por la FDA en 2025 para artritis reumatoide (implante).',
+        'Respirar con exhalación larga («suspiro cíclico») activa el nervio vago y calma el cuerpo.',
+        'Reducir el estrés es una terapia seria para el intestino, no un cliché.',
+        'Hay estimuladores externos para la oreja o el cuello; él probó el Pulsetto.',
+      ],
+    },
     items: [
       {
         text: 'Hacer unos minutos de «suspiro cíclico»',
@@ -146,4 +190,9 @@ export const PREVIOUS_DETAILS: Record<string, string[]> = {
   'Mantener un horario de sueño constante': ['Acostarte y levantarte a la misma hora todos los días (min. 8:40).'],
   'Tomar 1 a 2 g de magnesio L-treonato 30 a 60 minutos antes de dormir': ['Es el peso del compuesto, no del magnesio puro (min. 10:45).'],
   'Observar cómo responde tu cuerpo a cada cambio': ['«La salud es un experimento N=1»: mantente curioso sobre tu propio cuerpo. Puedes anotar en DIGESTA cómo te sientes al empezar cada hábito (min. 16:02).'],
+};
+
+/** Advertencias anteriores que se reemplazan al abrir la app. */
+export const PREVIOUS_CAUTIONS: Record<string, string[]> = {
+  'Considerar una dieta sin fibra (sólo en enfermedad inflamatoria intestinal grave)': ['Quitar la fibra sin indicación puede empeorar el estreñimiento y la microbiota. Hazlo sólo con tu médico o nutricionista, y anota cómo te va en el diario.'],
 };

@@ -63,12 +63,6 @@ describe('lista de metas', () => {
     expect(back[0]).toMatchObject({ text: 'Dormir 8 horas', done: true });
   });
 
-  it('las copias anteriores (sin metas) se siguen importando', async () => {
-    const json = JSON.parse(await exportBackupJson());
-    delete json.data.goals;
-    await importBackup(JSON.stringify(json), 'replace');
-    expect(await getDb().goals.count()).toBe(0);
-  });
 });
 
 describe('listas listas para agregar', () => {

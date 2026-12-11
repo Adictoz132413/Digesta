@@ -4,13 +4,13 @@
  * Se llenan a mano o pegando la transcripción para que la IA saque las acciones.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
-import { AlertTriangle, Check, ExternalLink, ListChecks, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { AlertTriangle, Check, ListChecks, Pencil, PlaySquare, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { addGoals, addPreset, deleteGoal, deleteSource, listGoals, renameSource, seedGoalsOnce, toggleGoal, updateGoal, type GoalInput } from '@/db/goals';
+import { addGoals, addPreset, deleteGoal, deleteSource, listGoals, renameSource, toggleGoal, updateGoal, type GoalInput } from '@/db/goals';
 import { dayKey, formatShortDate } from '@/domain/dates';
 import { GOAL_CATEGORIES, type Goal, type GoalCategory } from '@/domain/types';
 import { GOAL_PRESETS } from '@/domain/goalPresets';
-import { AiError, aiReady, extractGoalsWithAi } from '@/voice/ai';
+import { getDb } from '@/db/db';
 import { navigate } from '@/lib/router';
 import { Button, Card, EmptyState, Segmented, Field, IconButton, Sheet, TextArea, cx, errorMessage, inputClass, useConfirm, useToast } from '@/components/ui';
 
@@ -40,9 +40,10 @@ const shortSource = (s: string) => s.replace(/^Dr\.\s*Norwitz\s*·\s*/i, '');
 
 export function GoalsScreen() {
   const goals = useLiveQuery(() => listGoals(), [], undefined);
+  const videos = useLiveQuery(() => getDb().videos.toArray(), [], []);
+  const videoIdByUrl = new Map(videos.map((v) => [v.url, v.id]));
   const toast = useToast();
   const [editing, setEditing] = useState<Goal | 'new' | undefined>();
-  const [importing, setImporting] = useState(false);
   const [editSource, setEditSource] = useState<{ name: string; url?: string }>();
   const [hideDone, setHideDone] = useState(false);
   const [view, setViewState] = useState<View>(readView);
@@ -54,10 +55,6 @@ export function GoalsScreen() {
       /* sin almacenamiento */
     }
   };
-
-  useEffect(() => {
-    void seedGoalsOnce();
-  }, []);
 
   if (!goals) return null;
   const done = goals.filter((g) => g.done).length;
@@ -100,8 +97,8 @@ export function GoalsScreen() {
       )}
 
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <Button variant="soft" onClick={() => setImporting(true)}>
-          <Sparkles size={17} /> Sacar de un video
+        <Button variant="soft" onClick={() => navigate('/agregar')}>
+          <PlaySquare size={17} /> Agregar video
         </Button>
         <Button variant="secondary" onClick={() => setEditing('new')}>
           <Plus size={17} /> Agregar meta
@@ -135,7 +132,7 @@ export function GoalsScreen() {
       {goals.length === 0 && (
         <div className="mt-6">
           <EmptyState icon={<ListChecks size={28} />} title="Aún no tienes metas">
-            Pega la transcripción de un video para que la IA saque todo lo que recomienda, o agrega tus metas a mano.
+            Agrega un video y Vitalia saca todo lo que recomienda, o escribe tus metas a mano.
           </EmptyState>
         </div>
       )}
@@ -190,14 +187,21 @@ export function GoalsScreen() {
                 <h2 className="truncate text-sm font-bold uppercase tracking-wider text-muted">{grp.source}</h2>
                 <p className="text-xs text-muted">
                   {gDone}/{grp.items.length} cumplidas
-                  {grp.url && (
+                  {grp.url && videoIdByUrl.has(grp.url) ? (
                     <>
                       {' · '}
-                      <a href={grp.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-0.5 font-semibold text-primary underline">
-                        Ver fuente <ExternalLink size={11} />
+                      <a href={`#/videos/${videoIdByUrl.get(grp.url)}`} className="font-semibold text-primary underline">
+                        Ver el video
                       </a>
                     </>
-                  )}
+                  ) : grp.url ? (
+                    <>
+                      {' · '}
+                      <a href={grp.url} target="_blank" rel="noreferrer noopener" className="font-semibold text-primary underline">
+                        Ver fuente
+                      </a>
+                    </>
+                  ) : null}
                 </p>
               </div>
               <IconButton label={`Editar el grupo ${grp.source}`} onClick={() => setEditSource({ name: grp.source, url: grp.url })} className="size-9 text-muted">
@@ -218,13 +222,12 @@ export function GoalsScreen() {
       })}
 
       <GoalEditor goal={editing} sources={sources} onClose={() => setEditing(undefined)} />
-      <ImportSheet open={importing} sources={sources} onClose={() => setImporting(false)} />
       <SourceEditor source={editSource} onClose={() => setEditSource(undefined)} />
     </div>
   );
 }
 
-function GoalRow({ goal: g, sourceLabel, onToggle, onEdit }: { goal: Goal; sourceLabel?: string; onToggle: () => void; onEdit: () => void }) {
+export function GoalRow({ goal: g, sourceLabel, onToggle, onEdit }: { goal: Goal; sourceLabel?: string; onToggle: () => void; onEdit: () => void }) {
   return (
     <li className={cx('flex items-start gap-3 rounded-2xl border border-border bg-surface p-3 shadow-card', g.done && 'opacity-70')}>
       <button
@@ -244,7 +247,7 @@ function GoalRow({ goal: g, sourceLabel, onToggle, onEdit }: { goal: Goal; sourc
           <span className="mt-1.5 flex gap-1.5 rounded-xl bg-mid-soft px-2 py-1.5 text-xs leading-snug text-text">
             <AlertTriangle size={14} className="mt-px shrink-0 text-mid" />
             <span>
-              <strong className="font-semibold">Nota de DIGESTA (no es del video): </strong>
+              <strong className="font-semibold">Nota de Vitalia (no es del video): </strong>
               {g.caution}
             </span>
           </span>
@@ -334,7 +337,7 @@ function GoalEditor({ goal, sources, onClose }: { goal: Goal | 'new' | undefined
         <div className="mb-4 flex gap-2 rounded-2xl bg-mid-soft p-3 text-sm">
           <AlertTriangle size={18} className="mt-0.5 shrink-0 text-mid" />
           <span>
-            <strong className="font-semibold">Nota de DIGESTA (no es del video): </strong>
+            <strong className="font-semibold">Nota de Vitalia (no es del video): </strong>
             {form.caution}
           </span>
         </div>
@@ -398,136 +401,6 @@ function SourceEditor({ source, onClose }: { source?: { name: string; url?: stri
       <Field label="Enlace (opcional)" htmlFor="src-url" error={error}>
         <input id="src-url" type="url" inputMode="url" className={inputClass} placeholder="https://www.youtube.com/watch?v=…" value={url} onChange={(e) => setUrl(e.target.value)} />
       </Field>
-    </Sheet>
-  );
-}
-
-function ImportSheet({ open, sources, onClose }: { open: boolean; sources: string[]; onClose: () => void }) {
-  const toast = useToast();
-  const [source, setSource] = useState('');
-  const [url, setUrl] = useState('');
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const [found, setFound] = useState<(GoalInput & { keep: boolean })[]>();
-  const ready = aiReady();
-
-  useEffect(() => {
-    if (!open) return;
-    setFound(undefined);
-    setError(undefined);
-  }, [open]);
-
-  const extract = async () => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      const items = await extractGoalsWithAi(source, text);
-      if (!items.length) setError('No encontré consejos concretos en ese texto.');
-      setFound(items.map((i) => ({ ...i, source, sourceUrl: url, keep: true })));
-    } catch (e) {
-      setError(e instanceof AiError ? e.message : errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const addAll = async () => {
-    try {
-      const keep = found!.filter((f) => f.keep);
-      await addGoals(keep.map(({ keep: _k, ...g }) => ({ ...g, source: source.trim() || 'Video', sourceUrl: url.trim() || undefined })));
-      toast(`Agregué ${keep.length} ${keep.length === 1 ? 'meta' : 'metas'}`);
-      setText('');
-      setUrl('');
-      setSource('');
-      onClose();
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  };
-
-  return (
-    <Sheet
-      open={open}
-      onOpenChange={(o) => !o && onClose()}
-      title="Sacar metas de un video"
-      description="Pega la transcripción y la IA arma la lista de todo lo que recomienda."
-      footer={
-        found ? (
-          <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => setFound(undefined)}>
-              Atrás
-            </Button>
-            <Button block disabled={!found.some((f) => f.keep)} onClick={() => void addAll()}>
-              Agregar {found.filter((f) => f.keep).length} metas
-            </Button>
-          </div>
-        ) : (
-          <Button block disabled={!ready || busy || text.trim().length < 40} onClick={() => void extract()}>
-            {busy ? 'Leyendo el texto…' : 'Sacar los consejos'}
-          </Button>
-        )
-      }
-    >
-      {!ready && (
-        <div className="mb-4 rounded-2xl bg-mid-soft p-3 text-sm">
-          Para esto necesitas la IA activada.{' '}
-          <button type="button" className="font-semibold underline" onClick={() => navigate('/ajustes')}>
-            Actívala en Ajustes
-          </button>
-          , o agrega las metas a mano.
-        </div>
-      )}
-
-      {!found ? (
-        <>
-          <Field label="Nombre del video" htmlFor="imp-src" hint="Para agruparlas: p. ej. «Video 1: rutina de la mañana».">
-            <input id="imp-src" list="imp-sources" className={inputClass} value={source} onChange={(e) => setSource(e.target.value)} placeholder="Video 1" />
-            <datalist id="imp-sources">
-              {sources.map((s) => (
-                <option key={s} value={s} />
-              ))}
-            </datalist>
-          </Field>
-          <Field label="Enlace del video (opcional)" htmlFor="imp-url">
-            <input id="imp-url" type="url" inputMode="url" className={inputClass} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" />
-          </Field>
-          <Field
-            label="Transcripción o lo que dice el video"
-            htmlFor="imp-text"
-            error={error}
-            hint="En YouTube (computador): debajo del video, «…más» → «Mostrar transcripción»; selecciona el texto, cópialo y pégalo aquí. También sirve escribir un resumen."
-          >
-            <TextArea id="imp-text" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="Pega aquí el texto…" />
-          </Field>
-          <p className="text-xs leading-relaxed text-muted">
-            Sólo se envía este texto a Anthropic (Claude) con tu clave. Un video de 15 minutos cuesta aprox. 5 a 15 centavos de dólar con Opus, mucho menos con Haiku.
-          </p>
-        </>
-      ) : (
-        <>
-          <p className="mb-3 text-sm text-muted">Revisa la lista. Quita la marca de lo que no quieras agregar.</p>
-          <ul className="space-y-2">
-            {found.map((f, i) => (
-              <li key={i}>
-                <label className={cx('flex gap-3 rounded-2xl border border-border p-3', f.keep ? 'bg-surface' : 'bg-surface-2 opacity-60')}>
-                  <input type="checkbox" className="mt-1 size-5 shrink-0 accent-[var(--primary)]" checked={f.keep} onChange={(e) => setFound(found.map((x, j) => (j === i ? { ...x, keep: e.target.checked } : x)))} />
-                  <span className="min-w-0">
-                    <span className="block font-semibold">{f.text}</span>
-                    {f.detail && <span className="block text-sm text-muted">{f.detail}</span>}
-                    {f.caution && (
-                      <span className="mt-1 flex gap-1.5 text-xs text-text">
-                        <AlertTriangle size={13} className="mt-px shrink-0 text-mid" /> {f.caution}
-                      </span>
-                    )}
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-          {error && <p className="mt-2 text-sm text-bad">{error}</p>}
-        </>
-      )}
     </Sheet>
   );
 }

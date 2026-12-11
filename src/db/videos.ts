@@ -1,0 +1,164 @@
+/**
+ * Videos guardados: enlace, título, tema, resumen, lo importante y receta.
+ */
+import { getDb } from './db';
+import { clean, newId, validate, ValidationError } from './repo';
+import { videoSchema } from './schemas';
+import type { Recipe, Video, VideoTopic } from '@/domain/types';
+
+// ───────── Enlaces de YouTube ─────────
+
+/** Id de 11 caracteres de un enlace de YouTube (watch, youtu.be, shorts, embed, live). */
+export function parseYouTubeId(input: string): string | undefined {
+  const s = input.trim();
+  const patterns = [
+    /(?:youtube\.com|youtube-nocookie\.com)\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/|v\/)([\w-]{11})/i,
+    /youtu\.be\/([\w-]{11})/i,
+  ];
+  for (const p of patterns) {
+    const m = s.match(p);
+    if (m) return m[1];
+  }
+  return undefined;
+}
+
+/** Primer enlace dentro de un texto (lo que comparte la app de YouTube trae texto + enlace). */
+export function extractUrl(text: string): string | undefined {
+  const m = text.match(/https?:\/\/[^\s<>"']+/i);
+  return m ? m[0].replace(/[).,;]+$/, '') : undefined;
+}
+
+export const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
+export const thumbnailUrl = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+export const embedUrl = (id: string) => `https://www.youtube-nocookie.com/embed/${id}?rel=0`;
+
+/** Enlace normalizado: los de YouTube quedan como watch?v=…; los demás, tal cual. */
+export function normalizeVideoUrl(input: string): { url: string; youtubeId?: string } {
+  const raw = extractUrl(input) ?? input.trim();
+  const youtubeId = parseYouTubeId(raw);
+  if (youtubeId) return { url: watchUrl(youtubeId), youtubeId };
+  try {
+    return { url: new URL(raw).toString() };
+  } catch {
+    throw new ValidationError('Pega el enlace completo del video (empieza por https://).');
+  }
+}
+
+/** Título y canal desde YouTube (oEmbed). Sin conexión o si falla, devuelve undefined. */
+export async function fetchVideoInfo(url: string, timeoutMs = 8000): Promise<{ title: string; channel?: string } | undefined> {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`, { signal: ctrl.signal });
+    if (!res.ok) return undefined;
+    const j = (await res.json()) as { title?: string; author_name?: string };
+    return j.title ? { title: j.title, channel: j.author_name } : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+// ───────── Guardar ─────────
+
+export interface VideoInput {
+  url: string;
+  title: string;
+  channel?: string;
+  topic: VideoTopic;
+  summary?: string;
+  keyPoints?: string[];
+  recipe?: Recipe;
+  notes?: string;
+  analyzed?: boolean;
+}
+
+function cleanRecipe(r?: Recipe): Recipe | undefined {
+  if (!r || !r.name.trim()) return undefined;
+  return {
+    name: r.name.trim(),
+    servings: clean(r.servings),
+    time: clean(r.time),
+    ingredients: r.ingredients.filter((i) => i.item.trim()).map((i) => ({ item: i.item.trim(), quantity: clean(i.quantity) })),
+    steps: r.steps.map((s) => s.trim()).filter(Boolean),
+    tips: r.tips.map((s) => s.trim()).filter(Boolean),
+  };
+}
+
+export async function listVideos(): Promise<Video[]> {
+  return (await getDb().videos.toArray()).sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export async function findVideoByUrl(url: string): Promise<Video | undefined> {
+  const { url: u, youtubeId } = normalizeVideoUrl(url);
+  const db = getDb();
+  if (youtubeId) {
+    const hit = await db.videos.where('youtubeId').equals(youtubeId).first();
+    if (hit) return hit;
+  }
+  return (await db.videos.toArray()).find((v) => v.url === u);
+}
+
+export async function addVideo(input: VideoInput): Promise<Video> {
+  const { url, youtubeId } = normalizeVideoUrl(input.url);
+  const now = Date.now();
+  const v = validate(videoSchema, {
+    id: newId(),
+    url,
+    youtubeId,
+    title: input.title.trim(),
+    channel: clean(input.channel),
+    topic: input.topic,
+    summary: clean(input.summary),
+    keyPoints: (input.keyPoints ?? []).map((k) => k.trim()).filter(Boolean),
+    recipe: cleanRecipe(input.recipe),
+    notes: clean(input.notes),
+    favorite: false,
+    analyzedAt: input.analyzed ? now : undefined,
+    createdAt: now,
+    updatedAt: now,
+  }) as Video;
+  await getDb().videos.put(v);
+  return v;
+}
+
+export async function updateVideo(id: string, patch: Partial<Omit<VideoInput, 'url' | 'recipe'>> & { favorite?: boolean; recipe?: Recipe | null }): Promise<Video> {
+  const db = getDb();
+  const prev = await db.videos.get(id);
+  if (!prev) throw new ValidationError('Ese video ya no existe');
+  const next: Video = { ...prev, updatedAt: Date.now() };
+  if (patch.title !== undefined) next.title = patch.title.trim();
+  if ('channel' in patch) next.channel = clean(patch.channel);
+  if (patch.topic) next.topic = patch.topic;
+  if ('summary' in patch) next.summary = clean(patch.summary);
+  if (patch.keyPoints) next.keyPoints = patch.keyPoints.map((k) => k.trim()).filter(Boolean);
+  if ('notes' in patch) next.notes = clean(patch.notes);
+  if (patch.favorite !== undefined) next.favorite = patch.favorite;
+  if (patch.recipe !== undefined) next.recipe = patch.recipe === null ? undefined : cleanRecipe(patch.recipe);
+  if (patch.analyzed) next.analyzedAt = Date.now();
+  const v = validate(videoSchema, next) as Video;
+  await db.videos.put(v);
+  return v;
+}
+
+/** Borra el video; si se pide, también sus metas. */
+export async function deleteVideo(id: string, withGoals: boolean) {
+  const db = getDb();
+  const v = await db.videos.get(id);
+  if (!v) return;
+  await db.transaction('rw', db.videos, db.goals, async () => {
+    if (withGoals) {
+      const goals = await db.goals.toArray();
+      await db.goals.bulkDelete(goals.filter((g) => g.sourceUrl === v.url).map((g) => g.id));
+    }
+    await db.videos.delete(id);
+  });
+}
+
+/** Al cambiar el título de un video, sus metas se agrupan con el título nuevo. */
+export async function syncGoalSource(video: Video) {
+  const db = getDb();
+  const goals = (await db.goals.toArray()).filter((g) => g.sourceUrl === video.url && g.source !== video.title);
+  if (goals.length) await db.goals.bulkPut(goals.map((g) => ({ ...g, source: video.title, updatedAt: Date.now() })));
+}

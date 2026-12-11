@@ -1,34 +1,23 @@
 /**
  * Base de datos local (IndexedDB) mediante Dexie.
  *
- * Existen dos bases independientes:
- *  - `digesta`       → tus datos reales.
- *  - `digesta-demo`  → datos de demostración generados, nunca mezclados con los reales.
- *
- * El modo activo se guarda en localStorage y cambiarlo recarga la app.
+ * Conserva el nombre «digesta» para no perder las metas guardadas cuando la
+ * app era un diario digestivo. La versión 4 borra las tablas del diario.
  */
 import Dexie, { type Table } from 'dexie';
-import type { CustomFood, DailyLog, FavoriteMeal, Fast, FoodNote, Goal, Meal, Photo, SettingRow, Stool, Symptom } from '@/domain/types';
+import type { Goal, SettingRow, ShoppingItem, Video } from '@/domain/types';
 
-export type DbMode = 'real' | 'demo';
-export const DB_NAMES: Record<DbMode, string> = { real: 'digesta', demo: 'digesta-demo' };
-const MODE_KEY = 'digesta:mode';
+export const DB_NAME = 'digesta';
 
-export class DigestaDB extends Dexie {
-  meals!: Table<Meal, string>;
-  stools!: Table<Stool, string>;
-  symptoms!: Table<Symptom, string>;
-  dailyLogs!: Table<DailyLog, string>;
-  favorites!: Table<FavoriteMeal, string>;
-  customFoods!: Table<CustomFood, string>;
-  foodNotes!: Table<FoodNote, string>;
-  photos!: Table<Photo, string>;
-  settings!: Table<SettingRow, string>;
-  fasts!: Table<Fast, string>;
+export class VitaliaDB extends Dexie {
+  videos!: Table<Video, string>;
   goals!: Table<Goal, string>;
+  shopping!: Table<ShoppingItem, string>;
+  settings!: Table<SettingRow, string>;
 
   constructor(name: string) {
     super(name);
+    // Versiones anteriores (diario digestivo): se declaran para poder actualizar desde ellas.
     this.version(1).stores({
       meals: 'id, at, mealType, *itemKeys',
       stools: 'id, at, bristol',
@@ -40,54 +29,49 @@ export class DigestaDB extends Dexie {
       photos: 'id, createdAt',
       settings: 'key',
     });
-    // v2: ayuno intermitente
     this.version(2).stores({ fasts: 'id, startAt, endAt' });
-    // v3: lista de metas
     this.version(3).stores({ goals: 'id, source, order' });
+    // v4: Vitalia. Se borran las tablas del diario y se agregan videos y compras.
+    this.version(4).stores({
+      meals: null,
+      stools: null,
+      symptoms: null,
+      dailyLogs: null,
+      favorites: null,
+      customFoods: null,
+      foodNotes: null,
+      photos: null,
+      fasts: null,
+      videos: 'id, createdAt, topic, youtubeId',
+      shopping: 'id, createdAt, done',
+    });
   }
 }
 
-/** Lista de tablas, en el orden usado por respaldos y borrado. */
-export const TABLE_NAMES = ['meals', 'stools', 'symptoms', 'dailyLogs', 'favorites', 'customFoods', 'foodNotes', 'photos', 'settings', 'fasts', 'goals'] as const;
-export type TableName = (typeof TABLE_NAMES)[number];
+/** Tablas de Vitalia, en el orden usado por respaldos y borrado. */
+export const TABLE_NAMES = ['videos', 'goals', 'shopping', 'settings'] as const;
 
-export function readMode(): DbMode {
-  try {
-    return localStorage.getItem(MODE_KEY) === 'demo' ? 'demo' : 'real';
-  } catch {
-    return 'real';
-  }
-}
-
-export function writeMode(mode: DbMode) {
-  try {
-    localStorage.setItem(MODE_KEY, mode);
-  } catch {
-    /* sin almacenamiento: se queda en modo real */
-  }
-}
-
-let current: DigestaDB | null = null;
-let currentMode: DbMode = 'real';
+let current: VitaliaDB | null = null;
 
 /** Base activa (singleton). */
-export function getDb(): DigestaDB {
-  if (!current) {
-    currentMode = readMode();
-    current = new DigestaDB(DB_NAMES[currentMode]);
-  }
+export function getDb(): VitaliaDB {
+  if (!current) current = new VitaliaDB(DB_NAME);
   return current;
-}
-
-export function getMode(): DbMode {
-  getDb();
-  return currentMode;
 }
 
 /** Sólo para pruebas: abre una base concreta como activa. */
-export function openDbForTests(name: string): DigestaDB {
+export function openDbForTests(name: string): VitaliaDB {
   current?.close();
-  current = new DigestaDB(name);
-  currentMode = 'real';
+  current = new VitaliaDB(name);
   return current;
+}
+
+/** La base de demostración del diario ya no se usa: se borra si existía. */
+export function deleteLegacyDemoDb() {
+  try {
+    localStorage.removeItem('digesta:mode');
+  } catch {
+    /* sin almacenamiento */
+  }
+  void Dexie.delete('digesta-demo').catch(() => undefined);
 }

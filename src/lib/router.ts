@@ -11,7 +11,7 @@ export interface Route {
 }
 
 export function parseHash(hash = window.location.hash): Route {
-  const raw = hash.replace(/^#/, '') || '/hoy';
+  const raw = hash.replace(/^#/, '') || '/inicio';
   const [p, q = ''] = raw.split('?');
   const path = p.startsWith('/') ? p : `/${p}`;
   return { path, segments: path.split('/').filter(Boolean).map(decodeURIComponent), query: new URLSearchParams(q) };

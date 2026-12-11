@@ -1,4 +1,4 @@
-/** Logotipo de DIGESTA: una hoja dentro de un círculo suave. */
+/** Logotipo de Vitalia: una hoja dentro de un círculo suave. */
 export function Logo({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden>

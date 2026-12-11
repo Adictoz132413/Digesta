@@ -11,16 +11,16 @@ import { fileURLToPath, URL } from 'node:url';
 const base = process.env.BASE_PATH ?? '/';
 
 /**
- * Política de seguridad de contenido (sólo en producción): la app no puede
- * conectarse a ningún servidor externo ni cargar scripts de terceros.
+ * Política de seguridad de contenido (sólo en producción). Sólo se permite:
+ * miniaturas y título de YouTube, su reproductor sin cookies y la IA de Anthropic.
  */
 const CSP =
-  "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; " +
-  "connect-src 'self' https://api.anthropic.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";
+  "default-src 'self'; img-src 'self' blob: data: https://i.ytimg.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; " +
+  "connect-src 'self' https://api.anthropic.com https://www.youtube.com; frame-src https://www.youtube-nocookie.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";
 
 function cspPlugin(): Plugin {
   return {
-    name: 'digesta-csp',
+    name: 'vitalia-csp',
     apply: 'build',
     transformIndexHtml: (html) => html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
   };
@@ -37,12 +37,12 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'theme-init.js', 'sw-notifications.js'],
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'theme-init.js'],
       manifest: {
         id: base,
-        name: 'DIGESTA — Mi Diario Digestivo',
-        short_name: 'DIGESTA',
-        description: 'Diario digestivo personal: comidas, deposiciones, síntomas y patrones de tolerancia. Privado y sin conexión.',
+        name: 'Vitalia — Videos para vivir sano',
+        short_name: 'Vitalia',
+        description: 'Guarda los videos de salud y cocina que te llaman la atención y conviértelos en metas para cumplir y recetas paso a paso.',
         lang: 'es-CO',
         dir: 'ltr',
         start_url: base,
@@ -51,24 +51,25 @@ export default defineConfig({
         orientation: 'portrait',
         background_color: '#f6f4ef',
         theme_color: '#2f5d50',
-        categories: ['health', 'lifestyle', 'medical'],
+        categories: ['health', 'lifestyle', 'food'],
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
         shortcuts: [
-          { name: 'Contar por voz', short_name: 'Voz', url: `${base}#/asistente` },
-          { name: 'Agregar comida', short_name: 'Comida', url: `${base}#/hoy?nuevo=comida` },
-          { name: 'Registrar deposición', short_name: 'Deposición', url: `${base}#/hoy?nuevo=deposicion` },
-          { name: 'Registrar síntoma', short_name: 'Síntoma', url: `${base}#/hoy?nuevo=sintoma` },
+          { name: 'Agregar video', short_name: 'Video', url: `${base}#/agregar` },
+          { name: 'Mis metas', short_name: 'Metas', url: `${base}#/metas` },
+          { name: 'Recetas', short_name: 'Recetas', url: `${base}#/recetas` },
+          { name: 'Lista de compras', short_name: 'Compras', url: `${base}#/compras` },
         ],
+        // «Compartir → Vitalia» desde la app de YouTube (con la app instalada)
+        share_target: { action: base, method: 'GET', params: { title: 'title', text: 'text', url: 'url' } },
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
-        importScripts: ['sw-notifications.js'],
       },
     }),
   ],
