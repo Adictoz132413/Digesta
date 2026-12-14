@@ -7,6 +7,7 @@ import { useRegisterSW } from 'virtual:pwa-register/react';
 import { deleteLegacyDemoDb, getDb } from '@/db/db';
 import { updateSettings } from '@/db/repo';
 import { seedStarterContent } from '@/db/seed';
+import { initEdition, usePro } from '@/lib/edition';
 import { navigate, useRoute } from '@/lib/router';
 import { useSettings } from '@/lib/hooks';
 import { applyTheme } from '@/lib/theme';
@@ -26,11 +27,12 @@ import { Welcome } from '@/features/home/Welcome';
 
 export const APP_NAME = 'Vitalia';
 
+/** `pro`: sólo en Vitalia Pro. */
 const TABS = [
   { path: '/inicio', label: 'Inicio', icon: Home },
-  { path: '/videos', label: 'Videos', icon: PlaySquare },
+  { path: '/videos', label: 'Videos', icon: PlaySquare, pro: true },
   { path: '/recetas', label: 'Recetas', icon: ChefHat },
-  { path: '/metas', label: 'Metas', icon: ListChecks },
+  { path: '/metas', label: 'Metas', icon: ListChecks, pro: true },
   { path: '/compras', label: 'Compras', icon: ShoppingCart },
 ];
 
@@ -47,6 +49,7 @@ export function App() {
 function Shell() {
   const route = useRoute();
   const settings = useSettings();
+  const pro = usePro();
   const [ready, setReady] = useState(false);
 
   useEffect(() => applyTheme(settings.theme), [settings.theme]);
@@ -66,7 +69,7 @@ function Shell() {
         if (shared) navigate(`/agregar?url=${encodeURIComponent(shared)}`, { replace: true });
         await getDb().open();
         deleteLegacyDemoDb();
-        await seedStarterContent().catch(() => undefined);
+        if ((await initEdition()) === 'pro') await seedStarterContent().catch(() => undefined);
         // Pedir almacenamiento persistente para que el navegador no borre los datos por falta de espacio.
         if (navigator.storage?.persist && !(await navigator.storage.persisted?.())) void navigator.storage.persist();
       } finally {
@@ -80,7 +83,7 @@ function Shell() {
   let screen: ReactNode;
   switch (root) {
     case 'videos':
-      screen = sub ? <VideoDetailScreen id={sub} /> : <VideosScreen topic={route.query.get('tema') ?? undefined} />;
+      screen = sub ? <VideoDetailScreen id={sub} /> : pro ? <VideosScreen topic={route.query.get('tema') ?? undefined} /> : <RecipesScreen />;
       break;
     case 'agregar':
       screen = <AddVideoScreen url={route.query.get('url') ?? undefined} videoId={route.query.get('video') ?? undefined} />;
@@ -89,7 +92,7 @@ function Shell() {
       screen = sub ? <RecipeDetailScreen videoId={sub} /> : <RecipesScreen />;
       break;
     case 'metas':
-      screen = <GoalsScreen />;
+      screen = pro ? <GoalsScreen /> : <HomeScreen />;
       break;
     case 'compras':
       screen = <ShoppingScreen />;
@@ -101,7 +104,9 @@ function Shell() {
       screen = <HomeScreen />;
   }
 
-  const tabRoot = root === 'agregar' ? 'videos' : TABS.some((t) => t.path === `/${root}`) ? root : root === 'ajustes' ? '' : 'inicio';
+  const tabs = TABS.filter((t) => pro || !t.pro);
+  const here = root === 'agregar' || (root === 'videos' && !pro) ? (pro ? 'videos' : 'recetas') : root;
+  const tabRoot = tabs.some((t) => t.path === `/${here}`) ? here : root === 'ajustes' ? '' : 'inicio';
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col">
@@ -120,7 +125,7 @@ function Shell() {
         </button>
       </header>
       <main className="flex-1 px-4 pb-36">{ready ? screen : <Loading />}</main>
-      <BottomNav active={tabRoot} />
+      <BottomNav tabs={tabs} active={tabRoot} />
       {ready && root !== 'agregar' && root !== 'ajustes' && <AddFab />}
       {ready && !settings.welcomed && <Welcome onClose={() => updateSettings({ welcomed: true })} />}
       <UpdatePrompt />
@@ -150,11 +155,11 @@ function Loading() {
   );
 }
 
-function BottomNav({ active }: { active: string }) {
+function BottomNav({ tabs, active }: { tabs: typeof TABS; active: string }) {
   return (
     <nav aria-label="Navegación principal" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
       <ul className="mx-auto flex max-w-2xl">
-        {TABS.map((t) => {
+        {tabs.map((t) => {
           const sel = `/${active}` === t.path;
           const Icon = t.icon;
           return (

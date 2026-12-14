@@ -3,9 +3,11 @@ import { ExternalLink, Eye, EyeOff, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { AI_MODELS, AiError, readAiPrefs, testAi, writeAiPrefs, type AiPrefs } from '@/ai/ai';
 import { Button, Card, SectionTitle, Switch, cx, inputClass, useToast } from '@/components/ui';
+import { usePro } from '@/lib/edition';
 
 export function AiSection() {
   const toast = useToast();
+  const pro = usePro();
   const [prefs, setPrefs] = useState<AiPrefs>(readAiPrefs);
   const [show, setShow] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -25,15 +27,15 @@ export function AiSection() {
         <div className="flex gap-3">
           <Sparkles className="mt-0.5 shrink-0 text-primary" size={22} />
           <p className="text-sm leading-relaxed text-muted">
-            Con <strong className="text-text">Claude</strong>, la IA de Anthropic, Vitalia saca de cada video el resumen, las metas para cumplir y las recetas con ingredientes y pasos. Sin IA puedes guardar los videos y escribir tus notas y recetas a mano.
+            Con <strong className="text-text">Claude</strong>, la IA de Anthropic, Vitalia saca de cada video {pro ? 'el resumen, las metas para cumplir y las recetas' : 'la receta'} con ingredientes, cantidades y pasos. Sin IA puedes guardar los videos y escribir tus notas y recetas a mano.
           </p>
         </div>
 
         <div className="mt-3 rounded-2xl bg-surface-2 p-3 text-sm leading-relaxed">
           <p className="font-semibold">Qué se envía</p>
           <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">
-            <li>Sólo el texto que pegas para analizar (la transcripción del video) y su título.</li>
-            <li>Nunca tus metas, notas, recetas guardadas ni copias de seguridad.</li>
+            <li>Sólo el texto del video: la transcripción, la descripción de su autor y el título.</li>
+            <li>Nunca tus {pro ? 'metas, ' : ''}notas, recetas guardadas ni copias de seguridad.</li>
             <li>Va directo de tu teléfono a Anthropic con tu propia clave; Vitalia no tiene servidores.</li>
           </ul>
         </div>
@@ -75,21 +77,9 @@ export function AiSection() {
         </p>
 
         <p className="mt-4 text-sm font-semibold">Modelo</p>
-        <div className="mt-1 space-y-2" role="radiogroup" aria-label="Modelo de IA">
-          {AI_MODELS.map((m) => (
-            <button
-              key={m.value}
-              type="button"
-              role="radio"
-              aria-checked={prefs.model === m.value}
-              onClick={() => update({ model: m.value })}
-              className={cx('block w-full rounded-2xl border px-3.5 py-2.5 text-left transition active:scale-[0.99]', prefs.model === m.value ? 'border-primary bg-primary/10' : 'border-border bg-surface')}
-            >
-              <span className="block text-sm font-semibold">{m.label}</span>
-              <span className="block text-xs text-muted">{m.description}</span>
-            </button>
-          ))}
-        </div>
+        <p className="text-sm text-muted">
+          {AI_MODELS[0].label}. {AI_MODELS[0].description}
+        </p>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button

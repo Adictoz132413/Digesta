@@ -24,7 +24,7 @@ export function TranscriptSection() {
         <div className="flex gap-3">
           <Link2 className="mt-0.5 shrink-0 text-primary" size={22} />
           <p className="text-sm leading-relaxed text-muted">
-            Pega sólo el enlace y Vitalia trae lo que dice el video, sin copiar la transcripción. Funciona con <strong className="text-text">YouTube</strong> (cortos y largos), <strong className="text-text">TikTok</strong>,{' '}
+            Pega sólo el enlace y Vitalia trae lo que dice el video, su descripción (ahí suelen estar las cantidades) y la foto. Funciona con <strong className="text-text">YouTube</strong> (cortos y largos), <strong className="text-text">TikTok</strong>,{' '}
             <strong className="text-text">Instagram</strong>, X y Facebook. Si el video no tiene subtítulos, se transcribe el audio con IA.
           </p>
         </div>
@@ -61,7 +61,7 @@ export function TranscriptSection() {
           </button>
         </div>
         <p className="mt-1 text-xs leading-relaxed text-muted">
-          El plan gratis trae 100 créditos al mes: un video con subtítulos gasta 1 crédito; uno sin subtítulos (lo normal en TikTok e Instagram) gasta 2 créditos por minuto. Sólo se envía el enlace del video. La clave se guarda sólo en este teléfono.
+          El plan gratis trae 100 créditos al mes: un video con subtítulos gasta 2 (la transcripción y la descripción); uno sin subtítulos gasta 2 por minuto y 1 más. Sólo se envía el enlace del video. La clave se guarda sólo en este teléfono.
         </p>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">

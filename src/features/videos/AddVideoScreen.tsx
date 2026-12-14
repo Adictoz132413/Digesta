@@ -14,12 +14,17 @@ import { getDb } from '@/db/db';
 import { addGoals } from '@/db/goals';
 import { addVideo, authorFromUrl, fetchVideoInfo, findVideoByUrl, normalizeVideoUrl, platformOf, syncGoalSource, updateVideo } from '@/db/videos';
 import { fetchTranscript, TranscriptError, transcriptReady } from '@/lib/transcript';
+import { fetchCover, fetchDetails } from '@/lib/details';
+import { usePro } from '@/lib/edition';
 import { VIDEO_TOPICS, type Video, type VideoTopic } from '@/domain/types';
 import { navigate } from '@/lib/router';
 import { Button, Card, Field, IconButton, TextArea, cx, errorMessage, inputClass, useToast } from '@/components/ui';
 import { TOPIC_ICON, VideoThumb } from './common';
 
 type Step = 'link' | 'text' | 'review';
+
+/** Con menos letras que esto no hay qué analizar. */
+const MIN_TEXT = 40;
 
 interface Draft {
   url: string;
@@ -29,10 +34,15 @@ interface Draft {
   topic: VideoTopic;
   /** Título tal como vino de YouTube (si la persona no lo cambia, se usa el de la IA, en español). */
   fetchedTitle?: string;
+  /** undefined: aún no se ha consultado. */
+  description?: string;
+  mediaId?: string;
+  cover?: string;
 }
 
 export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; videoId?: string }) {
   const toast = useToast();
+  const pro = usePro();
   const existing = useLiveQuery(() => (videoId ? getDb().videos.get(videoId) : undefined), [videoId]);
   const [step, setStep] = useState<Step>('link');
   const [link, setLink] = useState(sharedUrl ?? '');
@@ -51,7 +61,7 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
   // Analizar de nuevo un video guardado: se salta el paso del enlace
   useEffect(() => {
     if (!existing) return;
-    setDraft({ url: existing.url, youtubeId: existing.youtubeId, title: existing.title, channel: existing.channel, topic: existing.topic });
+    setDraft({ url: existing.url, youtubeId: existing.youtubeId, title: existing.title, channel: existing.channel, topic: existing.topic, description: existing.description, mediaId: existing.mediaId, cover: existing.cover });
     if (existing.transcript) setText(existing.transcript);
     setStep('text');
   }, [existing]);
@@ -84,7 +94,7 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
         return;
       }
       const info = norm.youtubeId ? await fetchVideoInfo(norm.url) : undefined;
-      d = { ...norm, title: info?.title ?? '', fetchedTitle: info?.title, channel: info?.channel ?? authorFromUrl(norm.url), topic: 'Otros' };
+      d = { ...norm, title: info?.title ?? '', fetchedTitle: info?.title, channel: info?.channel ?? authorFromUrl(norm.url), topic: pro ? 'Otros' : 'Recetas' };
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);
@@ -109,27 +119,48 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
     }
   }
 
-  /** Trae la transcripción (si hace falta) y la analiza. */
+  /** Trae la transcripción, la descripción y la portada (lo que falte) y las analiza. */
   async function autoAnalyze(d: Draft | undefined = draft, current = text) {
     if (!d) return;
     setError(undefined);
     let t = current;
-    if (!t.trim()) {
-      ctrl.current?.abort();
-      ctrl.current = new AbortController();
-      setBusy('transcript');
-      try {
-        t = (await fetchTranscript(d.url, { onStatus: setTStatus, signal: ctrl.current.signal })).text;
-        setText(t);
-      } catch (e) {
-        if ((e as Error)?.name === 'AbortError') return;
-        setError(e instanceof TranscriptError ? e.message : errorMessage(e));
-        setManual(true);
-        setBusy(false);
-        return;
+    let full = d;
+    ctrl.current?.abort();
+    const { signal } = (ctrl.current = new AbortController());
+    const fail = (message: string) => {
+      setError(message);
+      setManual(true);
+      setBusy(false);
+    };
+    setBusy('transcript');
+    try {
+      let noVoice: string | undefined;
+      if (!t.trim()) {
+        try {
+          t = (await fetchTranscript(d.url, { onStatus: setTStatus, signal })).text;
+          setText(t);
+        } catch (e) {
+          // Sin voz (sólo música): la receta puede estar en la descripción
+          if (!(e instanceof TranscriptError && e.code === 'sin_transcripcion')) throw e;
+          noVoice = e.message;
+        }
       }
+      if (d.description === undefined || (!d.cover && !d.youtubeId)) {
+        setTStatus('buscando');
+        const x = await fetchDetails(d.url, { signal });
+        if (x) {
+          const cover = !d.youtubeId && x.coverUrl ? await fetchCover(x.coverUrl) : undefined;
+          full = { ...d, description: x.description, mediaId: x.mediaId ?? d.mediaId, channel: d.channel ?? x.author, cover: cover ?? d.cover };
+          if (signal.aborted) return;
+          setDraft(full);
+        }
+      }
+      if (noVoice && (full.description ?? '').length < MIN_TEXT) return fail(noVoice);
+    } catch (e) {
+      if ((e as Error)?.name === 'AbortError') return;
+      return fail(e instanceof TranscriptError ? e.message : errorMessage(e));
     }
-    await analyze(d, t);
+    await analyze(full, t);
   }
 
   async function analyze(d: Draft | undefined = draft, t = text) {
@@ -137,10 +168,15 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
     setBusy('ai');
     setError(undefined);
     try {
-      const a = await analyzeVideo({ title: d.title, channel: d.channel, text: t });
+      const a = await analyzeVideo({ title: d.title, channel: d.channel, text: t, description: d.description, recipeOnly: !pro });
+      if (!pro && !a.recipe) {
+        setDraft({ ...d, title: d.title.trim() || a.title });
+        setError('Este video no parece tener una receta. Puedes guardarlo igual y escribirla a mano.');
+        return;
+      }
       const title = !d.title.trim() || d.title === d.fetchedTitle ? a.title : d.title;
       setResult({ ...a, title, keepGoals: a.goals.map(() => true), keepRecipe: !!a.recipe });
-      setDraft({ ...d, title, topic: a.topic });
+      setDraft({ ...d, title, topic: pro ? a.topic : 'Recetas' });
       setStep('review');
     } catch (e) {
       setError(e instanceof AiError ? e.message : errorMessage(e));
@@ -160,7 +196,7 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
     try {
       const r = withAnalysis ? result : undefined;
       const recipe = r?.keepRecipe ? r.recipe : undefined;
-      const fields = { title: draft.title, channel: draft.channel, topic: draft.topic, summary: r?.summary, keyPoints: r?.keyPoints, analyzed: !!r, ...(text.trim() ? { transcript: text } : {}) };
+      const fields = { title: draft.title, channel: draft.channel, topic: draft.topic, description: draft.description, mediaId: draft.mediaId, cover: draft.cover, summary: r?.summary, keyPoints: r?.keyPoints, analyzed: !!r, ...(text.trim() ? { transcript: text } : {}) };
       let video: Video;
       if (existing) {
         video = await updateVideo(existing.id, { ...fields, ...(r ? {} : { summary: existing.summary, keyPoints: existing.keyPoints }), ...(r ? { recipe: recipe ?? existing.recipe ?? null } : {}) });
@@ -179,7 +215,7 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
           .filter(Boolean)
           .join(' · '),
       );
-      navigate(`/videos/${video.id}`, { replace: true });
+      navigate(!pro && video.recipe ? `/recetas/${video.id}` : `/videos/${video.id}`, { replace: true });
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -191,8 +227,8 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
   if (step === 'link') {
     return (
       <div className="pt-1">
-        <h1 className="text-2xl font-extrabold tracking-tight">Agregar video</h1>
-        <p className="text-sm text-muted">Pega el enlace del video: YouTube (corto o largo), TikTok, Instagram, X o Facebook.</p>
+        <h1 className="text-2xl font-extrabold tracking-tight">{pro ? 'Agregar video' : 'Agregar receta'}</h1>
+        <p className="text-sm text-muted">Pega el enlace del video{pro ? '' : ' de cocina'}: YouTube (corto o largo), TikTok, Instagram, X o Facebook.</p>
         <Card className="mt-4">
           <form
             noValidate
@@ -275,14 +311,14 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
               <Sparkles size={22} className="shrink-0 animate-pulse text-primary" />
               <div className="flex-1">
                 <p className="font-bold">
-                  {busy === 'transcript' ? (tStatus === 'generando' ? 'Escuchando el video…' : 'Buscando lo que dice el video…') : 'Sacando lo importante…'}
+                  {busy === 'transcript' ? (tStatus === 'generando' ? 'Escuchando el video…' : 'Buscando lo que dice el video…') : pro ? 'Sacando lo importante…' : 'Sacando la receta…'}
                 </p>
                 <p className="text-sm text-muted">
                   {busy === 'transcript'
                     ? tStatus === 'generando'
                       ? 'Este video no tiene subtítulos: lo estoy transcribiendo con IA. En videos largos puede tardar unos minutos.'
                       : 'Un momento.'
-                    : 'Armando el resumen, las metas y la receta. Puede tardar hasta un minuto.'}
+                    : 'Armando ' + (pro ? 'el resumen, las metas y la receta' : 'la receta') + '. Puede tardar hasta un minuto.'}
                 </p>
               </div>
             </div>
@@ -310,7 +346,7 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
             )}
             {!ready ? (
               <div className="rounded-2xl bg-mid-soft p-3 text-sm">
-                Para sacar lo importante necesitas activar la IA.{' '}
+                Para sacar {pro ? 'lo importante' : 'la receta'} necesitas activar la IA.{' '}
                 <button type="button" className="font-semibold underline" onClick={() => navigate('/ajustes')}>
                   Actívala en Ajustes
                 </button>
@@ -318,9 +354,9 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
               </div>
             ) : autoTranscript && !manual ? (
               <>
-                <p className="text-sm text-muted">{text.trim() ? 'Ya tengo lo que dice el video.' : 'Traigo yo solo lo que dice el video y saco lo importante.'}</p>
+                <p className="text-sm text-muted">{text.trim() ? 'Ya tengo lo que dice el video.' : `Traigo yo solo lo que dice el video y saco ${pro ? 'lo importante' : 'la receta'}.`}</p>
                 <Button block className="mt-3" onClick={() => void autoAnalyze()}>
-                  <Sparkles size={18} /> Sacar lo importante
+                  <Sparkles size={18} /> {pro ? 'Sacar lo importante' : 'Sacar la receta'}
                 </Button>
                 <button type="button" className="mt-3 text-sm font-semibold text-primary" onClick={() => setManual(true)}>
                   Prefiero pegar la transcripción o un resumen
@@ -350,8 +386,8 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
                     <li>Selecciona todo el texto, cópialo y pégalo aquí.</li>
                   </ol>
                 </details>
-                <Button block className="mt-3" disabled={text.trim().length < 40} onClick={() => void analyze()}>
-                  <Sparkles size={18} /> Sacar lo importante
+                <Button block className="mt-3" disabled={text.trim().length < MIN_TEXT} onClick={() => void analyze()}>
+                  <Sparkles size={18} /> {pro ? 'Sacar lo importante' : 'Sacar la receta'}
                 </Button>
                 {autoTranscript && (
                   <button
@@ -373,7 +409,7 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
               </Button>
             )}
             <p className="mt-3 text-xs leading-relaxed text-muted">
-              {autoTranscript ? 'El enlace se envía a Supadata para sacar la transcripción, y el texto a Anthropic (Claude) para analizarlo, con tus claves.' : 'El texto y el título se envían a Anthropic (Claude) con tu clave.'} Nada más sale de tu teléfono.
+              {autoTranscript ? 'El enlace se envía a Supadata para sacar la transcripción, la descripción y la portada, y el texto a Anthropic (Claude) para analizarlo, con tus claves.' : 'El texto y el título se envían a Anthropic (Claude) con tu clave.'} Nada más sale de tu teléfono.
             </p>
           </Card>
         )}
@@ -393,6 +429,8 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
         <Field label="Título" htmlFor="r-title">
           <input id="r-title" className={inputClass} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
         </Field>
+        {pro && (
+          <>
         <Field label="Tema" htmlFor="r-topic">
           <select id="r-topic" className={inputClass} value={draft.topic} onChange={(e) => setDraft({ ...draft, topic: e.target.value as VideoTopic })}>
             {VIDEO_TOPICS.map((t) => (
@@ -416,28 +454,31 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
             </li>
           ))}
         </ul>
+          </>
+        )}
       </Card>
 
       {r.recipe && (
         <Card className="mt-3">
           <label className="flex items-start gap-3">
-            <input type="checkbox" className="mt-1 size-5 shrink-0 accent-[var(--primary)]" checked={r.keepRecipe} onChange={(e) => setR({ keepRecipe: e.target.checked })} />
-            <span className="min-w-0">
+            {pro && <input type="checkbox" className="mt-1 size-5 shrink-0 accent-[var(--primary)]" checked={r.keepRecipe} onChange={(e) => setR({ keepRecipe: e.target.checked })} />}
+            <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1.5 font-bold">
-                <ChefHat size={18} className="text-primary" /> Guardar la receta: {r.recipe.name}
+                <ChefHat size={18} className="text-primary" /> {pro ? `Guardar la receta: ${r.recipe.name}` : r.recipe.name}
               </span>
               <span className="block text-sm text-muted">
                 {r.recipe.ingredients.length} ingredientes · {r.recipe.steps.length} pasos
                 {r.recipe.servings ? ` · ${r.recipe.servings}` : ''}
                 {r.recipe.time ? ` · ${r.recipe.time}` : ''}
               </span>
-              <span className="mt-1 block text-sm">{r.recipe.ingredients.map((i) => i.item).join(', ')}</span>
+              <span className="mt-1 block text-sm">{r.recipe.ingredients.map((i) => (i.quantity ? `${i.item} (${i.quantity})` : i.item)).join(', ')}</span>
             </span>
+            {draft.cover && <img src={draft.cover} alt="" className="aspect-[3/4] w-20 shrink-0 rounded-xl object-cover" />}
           </label>
         </Card>
       )}
 
-      {r.goals.length > 0 && (
+      {pro && r.goals.length > 0 && (
         <Card className="mt-3">
           <p className="font-bold">Metas para cumplir ({r.keepGoals.filter(Boolean).length})</p>
           <p className="mb-2 text-sm text-muted">Quita la marca de lo que no quieras agregar a tus metas.</p>

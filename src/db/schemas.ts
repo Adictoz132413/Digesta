@@ -29,6 +29,12 @@ export const videoSchema = z.object({
     .string()
     .regex(/^[\w-]{11}$/)
     .optional(),
+  mediaId: optText(64),
+  cover: z
+    .string()
+    .regex(/^data:image\/jpeg;base64,/)
+    .max(1_500_000)
+    .optional(),
   title: z.string().trim().min(1, 'Escribe el título').max(300),
   channel: optText(200),
   topic: z.enum(VIDEO_TOPICS),
@@ -37,6 +43,7 @@ export const videoSchema = z.object({
   recipe: recipeSchema.optional(),
   notes: optText(20000),
   transcript: optText(1_000_000),
+  description: optText(20_000),
   favorite: z.boolean(),
   analyzedAt: ms.optional(),
   createdAt: ms,

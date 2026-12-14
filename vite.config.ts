@@ -12,12 +12,16 @@ const base = process.env.BASE_PATH ?? '/';
 
 /**
  * Política de seguridad de contenido (sólo en producción). Sólo se permite:
- * miniaturas y título de YouTube, su reproductor sin cookies, la IA de Anthropic
- * y la transcripción automática de Supadata.
+ * miniaturas y título de YouTube, los reproductores de YouTube (sin cookies),
+ * TikTok e Instagram, la IA de Anthropic, la transcripción de Supadata y los
+ * servidores de imágenes de cada plataforma (para guardar la portada).
  */
+const COVERS = 'https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.cdninstagram.com https://*.fbcdn.net https://pbs.twimg.com';
 const CSP =
   "default-src 'self'; img-src 'self' blob: data: https://i.ytimg.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; " +
-  "connect-src 'self' https://api.anthropic.com https://www.youtube.com https://api.supadata.ai; frame-src https://www.youtube-nocookie.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";
+  "connect-src 'self' https://api.anthropic.com https://www.youtube.com https://api.supadata.ai " +
+  COVERS +
+  "; frame-src https://www.youtube-nocookie.com https://www.tiktok.com https://www.instagram.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";
 
 function cspPlugin(): Plugin {
   return {
@@ -41,9 +45,9 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'theme-init.js'],
       manifest: {
         id: base,
-        name: 'Vitalia — Videos para vivir sano',
+        name: 'Vitalia — Recetas de tus videos',
         short_name: 'Vitalia',
-        description: 'Guarda los videos de salud y cocina que te llaman la atención y conviértelos en metas para cumplir y recetas paso a paso.',
+        description: 'Pega el enlace de un video de cocina y Vitalia saca la receta: ingredientes, cantidades, pasos y lista de compras.',
         lang: 'es-CO',
         dir: 'ltr',
         start_url: base,
@@ -60,7 +64,6 @@ export default defineConfig({
         ],
         shortcuts: [
           { name: 'Agregar video', short_name: 'Video', url: `${base}#/agregar` },
-          { name: 'Mis metas', short_name: 'Metas', url: `${base}#/metas` },
           { name: 'Recetas', short_name: 'Recetas', url: `${base}#/recetas` },
           { name: 'Lista de compras', short_name: 'Compras', url: `${base}#/compras` },
         ],

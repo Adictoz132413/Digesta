@@ -1,13 +1,12 @@
 /**
  * IA (Claude, de Anthropic) con la clave de la persona — opcional.
  *
- * Sólo se envía lo que la persona pega para analizar (la transcripción del
- * video y su título). Nada más sale del teléfono. La clave se guarda sólo en
+ * Sólo se envía el texto del video (transcripción, título y descripción). Nada más sale del teléfono. La clave se guarda sólo en
  * este dispositivo y no va en las copias de seguridad.
  */
 import type { GoalCategory, VideoTopic } from '@/domain/types';
 
-export type AiModel = 'claude-opus-5-5' | 'claude-haiku-5-5';
+export type AiModel = 'claude-opus-5-5';
 
 export interface AiPrefs {
   enabled: boolean;
@@ -17,7 +16,6 @@ export interface AiPrefs {
 
 export const AI_MODELS: { value: AiModel; label: string; description: string }[] = [
   { value: 'claude-opus-5-5', label: 'Claude Opus 5.5', description: 'La más precisa. Un video de 15 minutos cuesta aprox. 5 a 15 centavos de dólar.' },
-  { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', description: 'Más rápida y mucho más barata (menos de 1 centavo de dólar por video); algo menos fina.' },
 ];
 
 // Se conserva la clave de cuando la app se llamaba DIGESTA, para no pedirla de nuevo.
@@ -73,6 +71,18 @@ export interface VideoAnalysis {
   };
 }
 
+/** Lo que se sabe del video y se manda a analizar. */
+export interface AnalyzeInput {
+  title?: string;
+  channel?: string;
+  /** Transcripción o resumen; puede faltar si el video no tiene voz. */
+  text: string;
+  /** Descripción que escribió el autor. */
+  description?: string;
+  /** Versión de recetas: sólo interesa la receta. */
+  recipeOnly?: boolean;
+}
+
 async function client() {
   try {
     return await import('./client');
@@ -82,7 +92,7 @@ async function client() {
 }
 
 /** Analiza la transcripción (o resumen) de un video. Lanza AiError si no se pudo. */
-export async function analyzeVideo(input: { title?: string; channel?: string; text: string }, prefs: AiPrefs = readAiPrefs()): Promise<VideoAnalysis> {
+export async function analyzeVideo(input: AnalyzeInput, prefs: AiPrefs = readAiPrefs()): Promise<VideoAnalysis> {
   return (await client()).callAnalyze(input, prefs);
 }
 

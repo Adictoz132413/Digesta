@@ -57,6 +57,24 @@ export const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 export const thumbnailUrl = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 export const embedUrl = (id: string) => `https://www.youtube-nocookie.com/embed/${id}?rel=0`;
 
+/** Imagen del video: la portada guardada o la miniatura de YouTube. */
+export const coverOf = (v: Pick<Video, 'youtubeId' | 'cover'>): string | undefined => v.cover ?? (v.youtubeId ? thumbnailUrl(v.youtubeId) : undefined);
+
+/** Reproductor para ver el video dentro de la app; undefined si hay que abrirlo afuera. */
+export function playerFor(v: Pick<Video, 'url' | 'youtubeId' | 'mediaId'>): { src: string; vertical: boolean } | undefined {
+  if (v.youtubeId) return { src: `${embedUrl(v.youtubeId)}&autoplay=1`, vertical: false };
+  const p = platformOf(v.url);
+  if (p === 'TikTok') {
+    const id = v.url.match(/\/video\/(\d{10,})/)?.[1] ?? v.mediaId?.match(/^\d{10,}$/)?.[0];
+    return id ? { src: `https://www.tiktok.com/player/v1/${id}?autoplay=1&rel=0`, vertical: true } : undefined;
+  }
+  if (p === 'Instagram') {
+    const m = v.url.match(/\/(reels?|p|tv)\/([\w-]{5,})/);
+    return m ? { src: `https://www.instagram.com/${m[1] === 'reels' ? 'reel' : m[1]}/${m[2]}/embed/`, vertical: true } : undefined;
+  }
+  return undefined;
+}
+
 /** Enlace normalizado: los de YouTube quedan como watch?v=…; los demás, tal cual. */
 export function normalizeVideoUrl(input: string): { url: string; youtubeId?: string } {
   const raw = extractUrl(input) ?? input.trim();
@@ -99,6 +117,9 @@ export interface VideoInput {
   recipe?: Recipe;
   notes?: string;
   transcript?: string;
+  description?: string;
+  mediaId?: string;
+  cover?: string;
   analyzed?: boolean;
 }
 
@@ -143,6 +164,9 @@ export async function addVideo(input: VideoInput): Promise<Video> {
     recipe: cleanRecipe(input.recipe),
     notes: clean(input.notes),
     transcript: clean(input.transcript),
+    description: clean(input.description),
+    mediaId: clean(input.mediaId),
+    cover: input.cover,
     favorite: false,
     analyzedAt: input.analyzed ? now : undefined,
     createdAt: now,
@@ -164,6 +188,9 @@ export async function updateVideo(id: string, patch: Partial<Omit<VideoInput, 'u
   if (patch.keyPoints) next.keyPoints = patch.keyPoints.map((k) => k.trim()).filter(Boolean);
   if ('notes' in patch) next.notes = clean(patch.notes);
   if ('transcript' in patch) next.transcript = clean(patch.transcript);
+  if ('description' in patch) next.description = clean(patch.description);
+  if ('mediaId' in patch) next.mediaId = clean(patch.mediaId);
+  if ('cover' in patch) next.cover = patch.cover;
   if (patch.favorite !== undefined) next.favorite = patch.favorite;
   if (patch.recipe !== undefined) next.recipe = patch.recipe === null ? undefined : cleanRecipe(patch.recipe);
   if (patch.analyzed) next.analyzedAt = Date.now();

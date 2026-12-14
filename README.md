@@ -9,10 +9,15 @@ Aplicación web personal, instalable en Android (PWA), para guardar los videos d
 
 (Antes se llamaba DIGESTA y era un diario digestivo. Al actualizar se borran las tablas del diario y se conservan las metas.)
 
+## Versiones
+
+- **Vitalia** (la normal): sólo recetas. Inicio, Recetas y Compras.
+- **Vitalia Pro**: además, resumen de videos de salud, metas y biblioteca por temas. Quien ya usaba la app queda en Pro solo; en un teléfono nuevo se activa con un código en **Ajustes**. Es un interruptor local (`src/lib/edition.ts`), no una protección.
+
 ## Cómo se usa
 
 1. **Agregar un video**: pega el enlace (YouTube corto o largo, TikTok, Instagram, X o Facebook) o, con la app instalada, usa **Compartir → Vitalia**.
-2. **Transcripción automática** (opcional, con tu clave gratis de [Supadata](https://supadata.ai)): la app trae sola lo que dice el video; si no tiene subtítulos, lo transcribe con IA. Sin ella, pegas la transcripción o un resumen.
+2. **Transcripción automática** (opcional, con tu clave gratis de [Supadata](https://supadata.ai)): la app trae sola lo que dice el video, su descripción (ahí suelen estar las cantidades) y la portada; si no tiene subtítulos, lo transcribe con IA. Sin ella, pegas la transcripción o un resumen.
 3. **Sacar lo importante**: la IA (Claude, de Anthropic, con tu propia clave) arma el resumen, las metas y la receta. Revisas y guardas.
 4. **Lista de compras** con los ingredientes que faltan, para compartir por WhatsApp.
 
@@ -21,7 +26,7 @@ Sin IA también puedes guardar videos, escribir notas, metas y recetas a mano.
 ## Privacidad
 
 - Todo se guarda en el teléfono (IndexedDB). Sin cuentas, publicidad ni rastreadores.
-- La app sólo se conecta a: YouTube (título por oEmbed, miniaturas y reproductor sin cookies), Supadata (sólo si activas la transcripción automática: se envía el enlace) y Anthropic (sólo si usas la IA: se envía el texto del video y el título).
+- La app sólo se conecta a: YouTube (título por oEmbed, miniaturas y reproductor sin cookies), Supadata (sólo si activas la transcripción automática: se envía el enlace), los servidores de imágenes de TikTok, Instagram, Facebook y X (para guardar la portada), los reproductores de TikTok e Instagram (sólo al tocar el video) y Anthropic (sólo si usas la IA: se envía el texto del video, su descripción y el título).
 - Las claves de la IA y de Supadata se guardan sólo en el teléfono y no van en las copias de seguridad.
 - Copias de seguridad en JSON desde **Ajustes** (también importa las metas de una copia de DIGESTA).
 

@@ -67,7 +67,7 @@ async function errorFrom(res: Response): Promise<TranscriptError> {
   return new TranscriptError(`Supadata devolvió un error (${res.status})${detail ? `: ${detail}` : ''}.`, 'otro');
 }
 
-async function call(path: string, apiKey: string, signal?: AbortSignal): Promise<Response> {
+export async function callSupadata(path: string, apiKey: string, signal?: AbortSignal): Promise<Response> {
   try {
     return await fetch(`${API}${path}`, { headers: { 'x-api-key': apiKey.trim() }, signal });
   } catch (e) {
@@ -76,7 +76,7 @@ async function call(path: string, apiKey: string, signal?: AbortSignal): Promise
   }
 }
 
-const sleep = (ms: number, signal?: AbortSignal) =>
+export const wait = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
     const t = setTimeout(resolve, ms);
     signal?.addEventListener('abort', () => {
@@ -93,7 +93,7 @@ export async function fetchTranscript(
   const prefs = opts.prefs ?? readTranscriptPrefs();
   if (!transcriptReady(prefs)) throw new TranscriptError('Configura la transcripción automática en Ajustes.', 'clave');
   opts.onStatus?.('buscando');
-  const res = await call(`/transcript?url=${encodeURIComponent(url)}&text=true&mode=auto`, prefs.apiKey, opts.signal);
+  const res = await callSupadata(`/transcript?url=${encodeURIComponent(url)}&text=true&mode=auto`, prefs.apiKey, opts.signal);
   if (res.status === 202) {
     const { jobId } = (await res.json()) as { jobId?: string };
     if (!jobId) throw new TranscriptError('El servicio de transcripción respondió sin trabajo.', 'otro');
@@ -102,8 +102,8 @@ export async function fetchTranscript(
     const maxWait = opts.maxWaitMs ?? 15 * 60_000;
     for (;;) {
       if (Date.now() - start > maxWait) throw new TranscriptError('La transcripción está tardando demasiado. Intenta de nuevo en unos minutos.', 'tiempo');
-      await sleep(opts.pollMs ?? 1500, opts.signal);
-      const r = await call(`/transcript/${encodeURIComponent(jobId)}`, prefs.apiKey, opts.signal);
+      await wait(opts.pollMs ?? 1500, opts.signal);
+      const r = await callSupadata(`/transcript/${encodeURIComponent(jobId)}`, prefs.apiKey, opts.signal);
       if (!r.ok) throw await errorFrom(r);
       const job = (await r.json()) as { status: string; content?: unknown; lang?: string; error?: ApiError | null };
       if (job.status === 'completed') return toText(job.content, job.lang);
@@ -127,7 +127,7 @@ function toText(content: unknown, lang?: string): { text: string; lang?: string 
 
 /** Comprueba la clave y devuelve los créditos usados del mes. */
 export async function testTranscript(prefs: TranscriptPrefs): Promise<{ plan: string; used: number; max: number }> {
-  const res = await call('/me', prefs.apiKey);
+  const res = await callSupadata('/me', prefs.apiKey);
   if (!res.ok) throw await errorFrom(res);
   const me = (await res.json()) as { plan?: string; usedCredits?: number; maxCredits?: number };
   return { plan: me.plan ?? '', used: me.usedCredits ?? 0, max: me.maxCredits ?? 0 };

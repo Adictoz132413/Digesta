@@ -3,9 +3,10 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { ChefHat, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import { listVideos } from '@/db/videos';
+import { usePro } from '@/lib/edition';
 import { navigate } from '@/lib/router';
-import { Button, EmptyState, cx, inputClass } from '@/components/ui';
-import { VideoThumb } from '@/features/videos/common';
+import { Button, EmptyState, SectionTitle, cx, inputClass } from '@/components/ui';
+import { VideoCard, VideoThumb } from '@/features/videos/common';
 
 const norm = (t: string) =>
   t
@@ -16,8 +17,10 @@ const norm = (t: string) =>
 export function RecipesScreen() {
   const videos = useLiveQuery(() => listVideos(), [], undefined);
   const [q, setQ] = useState('');
+  const pro = usePro();
   if (!videos) return null;
   const withRecipe = videos.filter((v) => v.recipe);
+  const without = pro ? [] : videos.filter((v) => !v.recipe && v.topic === 'Recetas');
   const term = norm(q.trim());
   const shown = withRecipe.filter((v) => !term || norm([v.recipe!.name, v.title, ...v.recipe!.ingredients.map((i) => i.item)].join(' ')).includes(term));
 
@@ -33,7 +36,7 @@ export function RecipesScreen() {
         </div>
       )}
 
-      {withRecipe.length === 0 ? (
+      {withRecipe.length === 0 && without.length > 0 ? null : withRecipe.length === 0 ? (
         <div className="mt-6">
           <EmptyState
             icon={<ChefHat size={28} />}
@@ -63,6 +66,19 @@ export function RecipesScreen() {
             </li>
           ))}
         </ul>
+      )}
+
+      {without.length > 0 && !term && (
+        <>
+          <SectionTitle>Videos sin receta todavía</SectionTitle>
+          <ul className="space-y-2.5">
+            {without.map((v) => (
+              <li key={v.id}>
+                <VideoCard video={v} />
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );

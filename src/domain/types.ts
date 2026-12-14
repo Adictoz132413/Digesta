@@ -36,6 +36,10 @@ export interface Video {
   url: string;
   /** Id de YouTube (para la miniatura y el reproductor), si es de YouTube. */
   youtubeId?: string;
+  /** Id del video en TikTok (los enlaces cortos no lo traen). */
+  mediaId?: string;
+  /** Portada guardada en el teléfono (data URL), si no es de YouTube. */
+  cover?: string;
   title: string;
   channel?: string;
   topic: VideoTopic;
@@ -49,6 +53,8 @@ export interface Video {
   notes?: string;
   /** Lo que dice el video (para analizarlo de nuevo sin volver a transcribir). */
   transcript?: string;
+  /** Descripción que escribió el autor (suele traer las cantidades). */
+  description?: string;
   favorite: boolean;
   /** Cuándo se analizó con la IA. */
   analyzedAt?: number;

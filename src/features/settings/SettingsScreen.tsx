@@ -7,15 +7,18 @@ import { updateSettings, wipeAll } from '@/db/repo';
 import { formatDateTime, todayKey } from '@/domain/dates';
 import type { Settings, ThemePref } from '@/domain/types';
 import { downloadText, readFileText } from '@/lib/download';
+import { usePro } from '@/lib/edition';
 import { useSettings } from '@/lib/hooks';
 import { navigate } from '@/lib/router';
 import { BUILD_TIME, checkForAppUpdate } from '@/lib/appUpdate';
 import { Button, Card, SectionTitle, Segmented, errorMessage, useConfirm, useToast } from '@/components/ui';
 import { AiSection } from './AiSection';
+import { ProSection } from './ProSection';
 import { TranscriptSection } from './TranscriptSection';
 
 export function SettingsScreen() {
   const settings = useSettings();
+  const pro = usePro();
   const toast = useToast();
   const save = async (patch: Partial<Settings>) => {
     try {
@@ -47,6 +50,7 @@ export function SettingsScreen() {
         />
       </Card>
 
+      <ProSection />
       <BackupSection />
       <PrivacySection />
       <DangerSection />
@@ -55,7 +59,7 @@ export function SettingsScreen() {
       <Card>
         <p className="font-bold">Vitalia</p>
         <p className="mt-1 text-sm leading-relaxed text-muted">
-          Guarda los videos que te llaman la atención y conviértelos en metas y recetas. Vitalia organiza lo que dicen los videos; no reemplaza el consejo de un profesional de la salud.
+          {pro ? 'Guarda los videos que te llaman la atención y conviértelos en metas y recetas.' : 'Convierte los videos de cocina que te gustan en recetas.'} Vitalia organiza lo que dicen los videos; no reemplaza el consejo de un profesional de la salud.
         </p>
         <UpdateButton />
       </Card>
@@ -195,8 +199,9 @@ function PrivacySection() {
           <ul className="list-disc space-y-1 pl-4 text-sm leading-relaxed text-muted">
             <li>Tus videos, metas, recetas y notas se guardan sólo en este teléfono. No hay cuentas, publicidad ni rastreadores.</li>
             <li>Para mostrar el título y la miniatura de un video, la app consulta a YouTube; el reproductor usa el modo de privacidad mejorada de YouTube.</li>
-            <li>Si usas la IA, el texto del video se envía a Anthropic (Claude) con tu clave.</li>
-            <li>Si usas la transcripción automática, el enlace del video se envía a Supadata con tu clave.</li>
+            <li>Los videos de TikTok e Instagram se ven dentro de la app con el reproductor de cada una: sólo se carga cuando lo tocas, y ahí aplican sus propias reglas de privacidad.</li>
+            <li>Si usas la IA, el texto del video (lo que dice y su descripción) se envía a Anthropic (Claude) con tu clave.</li>
+            <li>Si usas la transcripción automática, el enlace del video se envía a Supadata con tu clave; la portada se descarga de la plataforma y se guarda en tu teléfono.</li>
           </ul>
         </div>
         <div className="mt-4 flex gap-3 border-t border-border pt-4">

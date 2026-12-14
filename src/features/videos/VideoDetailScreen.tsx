@@ -1,23 +1,26 @@
 /** Un video guardado: reproductor, resumen, lo importante, receta, metas y notas. */
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, ChefHat, ExternalLink, Play, Sparkles, Star, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChefHat, ExternalLink, Sparkles, Star, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getDb } from '@/db/db';
 import { sortGoals, toggleGoal } from '@/db/goals';
-import { deleteVideo, embedUrl, platformOf, syncGoalSource, updateVideo } from '@/db/videos';
+import { deleteVideo, platformOf, syncGoalSource, updateVideo } from '@/db/videos';
 import { formatShortDate, dayKey } from '@/domain/dates';
 import { VIDEO_TOPICS, type VideoTopic } from '@/domain/types';
 import { navigate } from '@/lib/router';
 import { Button, Card, EmptyState, IconButton, SectionTitle, TextArea, cx, errorMessage, inputClass, useConfirm, useToast } from '@/components/ui';
 import { GoalRow } from '@/features/goals/GoalsScreen';
-import { TOPIC_ICON, VideoThumb } from './common';
+import { usePro } from '@/lib/edition';
+import { TOPIC_ICON } from './common';
+import { VideoPlayer } from './VideoPlayer';
 
 export function VideoDetailScreen({ id }: { id: string }) {
   const toast = useToast();
+  const pro = usePro();
+  const list = pro ? '/videos' : '/recetas';
   const confirm = useConfirm();
   const video = useLiveQuery(() => getDb().videos.get(id), [id], null);
   const goals = useLiveQuery(async () => (video ? sortGoals((await getDb().goals.toArray()).filter((g) => g.sourceUrl === video.url)) : []), [video?.url], []);
-  const [playing, setPlaying] = useState(false);
   const [notes, setNotes] = useState('');
   const [title, setTitle] = useState('');
 
@@ -31,7 +34,7 @@ export function VideoDetailScreen({ id }: { id: string }) {
   if (!video) {
     return (
       <div className="pt-6">
-        <EmptyState title="Este video ya no existe" action={<Button onClick={() => navigate('/videos')}>Ir a mis videos</Button>} />
+        <EmptyState title="Este video ya no existe" action={<Button onClick={() => navigate(list)}>{pro ? 'Ir a mis videos' : 'Ir a mis recetas'}</Button>} />
       </div>
     );
   }
@@ -48,43 +51,24 @@ export function VideoDetailScreen({ id }: { id: string }) {
   const remove = async () => {
     const ok = await confirm({
       title: '¿Borrar este video?',
-      message: goals.length ? `También se borrarán sus ${goals.length} metas${video.recipe ? ' y su receta' : ''}.` : video.recipe ? 'También se borrará su receta.' : video.title,
+      message: pro && goals.length ? `También se borrarán sus ${goals.length} metas${video.recipe ? ' y su receta' : ''}.` : video.recipe ? 'También se borrará su receta.' : video.title,
       confirmLabel: 'Borrar',
       danger: true,
     });
     if (!ok) return;
     await run(deleteVideo(video.id, true));
     toast('Video borrado');
-    navigate('/videos', { replace: true });
+    navigate(list, { replace: true });
   };
 
   return (
     <div className="pt-1">
-      <IconButton label="Volver a mis videos" onClick={() => navigate('/videos')} className="-ml-2">
+      <IconButton label={pro ? 'Volver a mis videos' : 'Volver a mis recetas'} onClick={() => navigate(list)} className="-ml-2">
         <ArrowLeft size={22} />
       </IconButton>
 
-      {/* Reproductor: se carga sólo al tocar */}
-      <div className="mt-1 overflow-hidden rounded-2xl bg-black">
-        {video.youtubeId && playing ? (
-          <iframe
-            src={`${embedUrl(video.youtubeId)}&autoplay=1`}
-            title={video.title}
-            className="aspect-video w-full"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-          />
-        ) : (
-          <button type="button" className="relative block w-full" onClick={() => (video.youtubeId ? setPlaying(true) : window.open(video.url, '_blank', 'noopener'))} aria-label="Reproducir el video">
-            <VideoThumb video={video} className="rounded-none" />
-            <span className="absolute inset-0 flex items-center justify-center">
-              <span className="flex size-16 items-center justify-center rounded-full bg-black/60 text-white">
-                <Play size={30} className="ml-1" fill="currentColor" />
-              </span>
-            </span>
-          </button>
-        )}
+      <div className="mt-1">
+        <VideoPlayer video={video} />
       </div>
 
       <div className="mt-3 flex items-start gap-2">
@@ -104,13 +88,13 @@ export function VideoDetailScreen({ id }: { id: string }) {
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <select aria-label="Tema del video" className={cx(inputClass, 'min-h-10 w-auto py-1 text-sm')} value={video.topic} onChange={(e) => void run(updateVideo(video.id, { topic: e.target.value as VideoTopic }))}>
+        {pro && <select aria-label="Tema del video" className={cx(inputClass, 'min-h-10 w-auto py-1 text-sm')} value={video.topic} onChange={(e) => void run(updateVideo(video.id, { topic: e.target.value as VideoTopic }))}>
           {VIDEO_TOPICS.map((t) => (
             <option key={t} value={t}>
               {TOPIC_ICON[t]} {t}
             </option>
           ))}
-        </select>
+        </select>}
         <a href={video.url} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-10 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-primary">
           Abrir en {platformOf(video.url) === 'Video' ? 'el navegador' : platformOf(video.url)} <ExternalLink size={14} />
         </a>
@@ -118,15 +102,15 @@ export function VideoDetailScreen({ id }: { id: string }) {
 
       {!video.analyzedAt && !video.summary && (
         <Card className="mt-4 border-primary/40">
-          <p className="font-bold">Saca lo importante de este video</p>
-          <p className="mt-1 text-sm text-muted">Vitalia arma el resumen, las metas y la receta si es de cocina.</p>
+          <p className="font-bold">{pro ? 'Saca lo importante de este video' : 'Saca la receta de este video'}</p>
+          <p className="mt-1 text-sm text-muted">{pro ? 'Vitalia arma el resumen, las metas y la receta si es de cocina.' : 'Vitalia arma los ingredientes, las cantidades y los pasos.'}</p>
           <Button className="mt-3" block onClick={() => navigate(`/agregar?video=${video.id}`)}>
-            <Sparkles size={18} /> Sacar lo importante
+            <Sparkles size={18} /> {pro ? 'Sacar lo importante' : 'Sacar la receta'}
           </Button>
         </Card>
       )}
 
-      {video.summary && (
+      {pro && video.summary && (
         <>
           <SectionTitle>Resumen</SectionTitle>
           <Card>
@@ -135,7 +119,7 @@ export function VideoDetailScreen({ id }: { id: string }) {
         </>
       )}
 
-      {video.keyPoints.length > 0 && (
+      {pro && video.keyPoints.length > 0 && (
         <>
           <SectionTitle>Lo importante</SectionTitle>
           <Card>
@@ -174,7 +158,7 @@ export function VideoDetailScreen({ id }: { id: string }) {
         )
       )}
 
-      {goals.length > 0 && (
+      {pro && goals.length > 0 && (
         <>
           <SectionTitle action={<a href="#/metas" className="text-sm font-semibold text-primary">Todas mis metas</a>}>
             Metas de este video · {done}/{goals.length}

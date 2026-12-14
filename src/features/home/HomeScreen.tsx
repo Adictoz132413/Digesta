@@ -1,9 +1,10 @@
 /** Inicio: agregar un video, metas pendientes, últimos videos, recetas y compras. */
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChevronRight, ListChecks, PlaySquare, ShoppingCart } from 'lucide-react';
+import { ChefHat, ChevronRight, ListChecks, PlaySquare, ShoppingCart } from 'lucide-react';
 import { getDb } from '@/db/db';
 import { listGoals, toggleGoal } from '@/db/goals';
 import { listVideos } from '@/db/videos';
+import { usePro } from '@/lib/edition';
 import { navigate } from '@/lib/router';
 import { Button, Card, SectionTitle, cx, errorMessage, useToast } from '@/components/ui';
 import { GoalRow } from '@/features/goals/GoalsScreen';
@@ -16,32 +17,33 @@ function greeting(d = new Date()) {
 
 export function HomeScreen() {
   const toast = useToast();
+  const pro = usePro();
   const goals = useLiveQuery(() => listGoals(), [], []);
   const videos = useLiveQuery(() => listVideos(), [], []);
   const pendingShopping = useLiveQuery(() => getDb().shopping.filter((s) => !s.done).count(), [], 0);
 
   const done = goals.filter((g) => g.done).length;
   const next = goals.filter((g) => !g.done).slice(0, 3);
-  const recipes = videos.filter((v) => v.recipe).slice(0, 4);
+  const recipes = videos.filter((v) => v.recipe).slice(0, pro ? 4 : 8);
   const counts = goalCountsByUrl(goals);
 
   return (
     <div className="pt-1">
       <h1 className="text-2xl font-extrabold tracking-tight">{greeting()}</h1>
-      <p className="text-sm text-muted">Tus videos para vivir más sano, convertidos en metas y recetas.</p>
+      <p className="text-sm text-muted">{pro ? 'Tus videos para vivir más sano, convertidos en metas y recetas.' : 'Tus videos de cocina, convertidos en recetas.'}</p>
 
       <button type="button" onClick={() => navigate('/agregar')} className="mt-4 flex w-full items-center gap-3 rounded-3xl bg-primary p-4 text-left text-on-primary shadow-card transition active:scale-[0.99]">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-white/20">
           <PlaySquare size={26} />
         </span>
         <span className="flex-1">
-          <span className="block text-lg font-extrabold">Agregar un video</span>
-          <span className="block text-sm opacity-90">Pega el enlace y saco lo importante</span>
+          <span className="block text-lg font-extrabold">{pro ? 'Agregar un video' : 'Agregar una receta'}</span>
+          <span className="block text-sm opacity-90">{pro ? 'Pega el enlace y saco lo importante' : 'Pega el enlace del video y saco la receta'}</span>
         </span>
         <ChevronRight size={22} />
       </button>
 
-      {goals.length > 0 && (
+      {pro && goals.length > 0 && (
         <>
           <SectionTitle action={<a href="#/metas" className="text-sm font-semibold text-primary">Ver todas</a>}>Mis metas</SectionTitle>
           <Card>
@@ -98,7 +100,7 @@ export function HomeScreen() {
         </>
       )}
 
-      {videos.length > 0 ? (
+      {pro && videos.length > 0 ? (
         <>
           <SectionTitle action={<a href="#/videos" className="text-sm font-semibold text-primary">Ver todos</a>}>Últimos videos</SectionTitle>
           <ul className="space-y-2.5">
@@ -110,11 +112,11 @@ export function HomeScreen() {
           </ul>
         </>
       ) : (
-        goals.length === 0 && (
+        (pro ? goals.length === 0 : recipes.length === 0) && (
           <Card className="mt-6 text-center">
-            <ListChecks size={28} className="mx-auto text-muted" />
-            <p className="mt-2 font-semibold">Empieza con tu primer video</p>
-            <p className="mt-1 text-sm text-muted">De cada video saco un resumen, metas para tachar y, si es de cocina, la receta.</p>
+            {pro ? <ListChecks size={28} className="mx-auto text-muted" /> : <ChefHat size={28} className="mx-auto text-muted" />}
+            <p className="mt-2 font-semibold">{pro ? 'Empieza con tu primer video' : 'Empieza con tu primera receta'}</p>
+            <p className="mt-1 text-sm text-muted">{pro ? 'De cada video saco un resumen, metas para tachar y, si es de cocina, la receta.' : 'De cada video de cocina saco los ingredientes, las cantidades y los pasos.'}</p>
             <Button className="mt-3" onClick={() => navigate('/agregar')}>
               Agregar video
             </Button>

@@ -3,18 +3,22 @@
  * (pantalla siempre encendida) y envío de ingredientes a la lista de compras.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, Check, ChefHat, Clock, Pencil, ShoppingCart, Users } from 'lucide-react';
+import { ArrowLeft, Check, ChefHat, Clock, Pencil, Play, ShoppingCart, Users, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { getDb } from '@/db/db';
 import { addIngredients } from '@/db/shopping';
-import { updateVideo } from '@/db/videos';
+import { coverOf, playerFor, updateVideo } from '@/db/videos';
+import { PlayerFrame } from '@/features/videos/VideoPlayer';
 import type { Recipe } from '@/domain/types';
+import { usePro } from '@/lib/edition';
 import { navigate, useRoute } from '@/lib/router';
 import { Button, Card, EmptyState, Field, IconButton, SectionTitle, Sheet, Switch, TextArea, cx, errorMessage, inputClass, useToast } from '@/components/ui';
 
 export function RecipeDetailScreen({ videoId }: { videoId: string }) {
   const toast = useToast();
   const route = useRoute();
+  const pro = usePro();
+  const [watching, setWatching] = useState(false);
   const video = useLiveQuery(() => getDb().videos.get(videoId), [videoId], null);
   const [have, setHave] = useState<Set<number>>(new Set());
   const [doneSteps, setDoneSteps] = useState<Set<number>>(new Set());
@@ -24,6 +28,9 @@ export function RecipeDetailScreen({ videoId }: { videoId: string }) {
   if (video === null) return null;
   if (!video) return <EmptyState title="Esta receta ya no existe" action={<Button onClick={() => navigate('/recetas')}>Ir a recetas</Button>} />;
   const r = video.recipe;
+  const cover = coverOf(video);
+  const canPlay = !!playerFor(video);
+  const watch = () => (canPlay ? setWatching(true) : window.open(video.url, '_blank', 'noopener'));
   const toggle = (set: Set<number>, i: number) => {
     const n = new Set(set);
     if (n.has(i)) n.delete(i);
@@ -47,7 +54,7 @@ export function RecipeDetailScreen({ videoId }: { videoId: string }) {
   return (
     <div className="pt-1">
       <div className="flex items-center justify-between">
-        <IconButton label="Volver" onClick={() => navigate(`/videos/${video.id}`)} className="-ml-2">
+        <IconButton label="Volver" onClick={() => navigate(pro ? `/videos/${video.id}` : '/recetas')} className="-ml-2">
           <ArrowLeft size={22} />
         </IconButton>
         {r && (
@@ -65,8 +72,10 @@ export function RecipeDetailScreen({ videoId }: { videoId: string }) {
         </div>
       ) : (
         <>
+          <div className="flex items-start gap-4">
+            <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-extrabold leading-tight tracking-tight">{r.name}</h1>
-          <a href={`#/videos/${video.id}`} className="text-sm font-semibold text-primary">
+          <a href={`#/videos/${video.id}`} className="mt-1 block text-sm font-semibold text-primary">
             Del video: {video.title}
           </a>
           {(r.servings || r.time) && (
@@ -81,6 +90,34 @@ export function RecipeDetailScreen({ videoId }: { videoId: string }) {
                   <Clock size={15} /> {r.time}
                 </span>
               )}
+            </div>
+          )}
+              {!watching && (
+                <Button size="sm" variant="soft" className="mt-3" onClick={watch}>
+                  <Play size={16} fill="currentColor" /> Ver el video
+                </Button>
+              )}
+            </div>
+            {!cover && !watching && (
+              <div aria-hidden="true" className="flex aspect-square w-28 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-soft to-surface-3 text-5xl sm:w-36">
+                {dishFor(r.name)}
+              </div>
+            )}
+            {cover && !watching && (
+              <button type="button" onClick={watch} aria-label={`Ver el video de ${r.name}`} className="relative w-32 shrink-0 overflow-hidden rounded-2xl shadow-card sm:w-44">
+                <img src={cover} alt={`Así se ve: ${r.name}`} className={cx('w-full object-cover', video.youtubeId ? 'aspect-square' : 'aspect-[3/4]')} />
+                <span className="absolute bottom-2 right-2 flex size-9 items-center justify-center rounded-full bg-black/60 text-white">
+                  <Play size={16} className="ml-0.5" fill="currentColor" />
+                </span>
+              </button>
+            )}
+          </div>
+          {watching && (
+            <div className="mt-3">
+              <PlayerFrame video={video} />
+              <Button size="sm" variant="ghost" className="mt-1" onClick={() => setWatching(false)}>
+                <X size={16} /> Cerrar el video
+              </Button>
             </div>
           )}
 
@@ -162,6 +199,10 @@ export function RecipeDetailScreen({ videoId }: { videoId: string }) {
     </div>
   );
 }
+
+/** Ilustración para las recetas sin foto: variada, pero siempre la misma para cada receta. */
+const DISHES = ['🍲', '🥘', '🍛', '🥗', '🍽️', '🍳'];
+const dishFor = (name: string) => DISHES[[...name].reduce((n, c) => n + c.codePointAt(0)!, 0) % DISHES.length];
 
 /** Mantener la pantalla encendida (Wake Lock API). */
 function useWakeLock() {
