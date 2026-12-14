@@ -62,3 +62,17 @@ export async function clearBought() {
   await db.shopping.bulkDelete(done);
   return done.length;
 }
+
+/** Texto de la lista para compartir (WhatsApp): lo pendiente, agrupado por receta. */
+export function shoppingText(items: ShoppingItem[]): string {
+  const pending = items.filter((i) => !i.done);
+  const groups = [...new Set(pending.map((i) => i.recipeName ?? ''))].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : 0));
+  const lines = ['🛒 *Lista de compras*'];
+  for (const g of groups) {
+    lines.push('', `*${g || 'Otros'}*`);
+    for (const i of pending.filter((x) => (x.recipeName ?? '') === g)) lines.push(`• ${i.text}${i.quantity ? ` — ${i.quantity}` : ''}`);
+  }
+  return lines.join('\n');
+}
+
+export const whatsappUrl = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;

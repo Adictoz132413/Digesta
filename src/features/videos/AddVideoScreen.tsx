@@ -1,17 +1,19 @@
 /**
  * AGREGAR VIDEO
- * 1) Pegar el enlace (o compartirlo desde YouTube) → título y miniatura.
- * 2) Pegar la transcripción (o un resumen) → la IA saca lo importante.
+ * 1) Pegar el enlace (YouTube, TikTok, Instagram, X, Facebook) o compartirlo.
+ * 2) Con la transcripción automática activada, la app trae sola lo que dice el
+ *    video y la IA saca lo importante. Si no, se pega la transcripción a mano.
  * 3) Revisar: resumen, lo importante, metas y receta → guardar.
  * También sirve para analizar de nuevo un video ya guardado (?video=id).
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowLeft, ChefHat, ClipboardPaste, ExternalLink, Sparkles, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AiError, aiReady, analyzeVideo, type VideoAnalysis } from '@/ai/ai';
 import { getDb } from '@/db/db';
 import { addGoals } from '@/db/goals';
-import { addVideo, fetchVideoInfo, findVideoByUrl, normalizeVideoUrl, syncGoalSource, updateVideo } from '@/db/videos';
+import { addVideo, authorFromUrl, fetchVideoInfo, findVideoByUrl, normalizeVideoUrl, platformOf, syncGoalSource, updateVideo } from '@/db/videos';
+import { fetchTranscript, TranscriptError, transcriptReady } from '@/lib/transcript';
 import { VIDEO_TOPICS, type Video, type VideoTopic } from '@/domain/types';
 import { navigate } from '@/lib/router';
 import { Button, Card, Field, IconButton, TextArea, cx, errorMessage, inputClass, useToast } from '@/components/ui';
@@ -37,7 +39,11 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
   const [draft, setDraft] = useState<Draft>();
   const [dupe, setDupe] = useState<Video>();
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState<false | 'info' | 'ai' | 'save'>(false);
+  const [busy, setBusy] = useState<false | 'info' | 'transcript' | 'ai' | 'save'>(false);
+  const [tStatus, setTStatus] = useState<'buscando' | 'generando'>('buscando');
+  const [manual, setManual] = useState(false);
+  const ctrl = useRef<AbortController>(undefined);
+  const autoTranscript = transcriptReady();
   const [error, setError] = useState<string>();
   const [result, setResult] = useState<VideoAnalysis & { keepGoals: boolean[]; keepRecipe: boolean }>();
   const ready = aiReady();
@@ -46,8 +52,12 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
   useEffect(() => {
     if (!existing) return;
     setDraft({ url: existing.url, youtubeId: existing.youtubeId, title: existing.title, channel: existing.channel, topic: existing.topic });
+    if (existing.transcript) setText(existing.transcript);
     setStep('text');
   }, [existing]);
+
+  // Al salir de la pantalla se cancela lo que esté en curso
+  useEffect(() => () => ctrl.current?.abort(), []);
 
   // Enlace compartido desde YouTube: se busca de una vez
   useEffect(() => {
@@ -65,18 +75,26 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
       return;
     }
     setBusy('info');
+    let d: Draft;
     try {
       const saved = await findVideoByUrl(norm.url);
       if (saved) {
         setDupe(saved);
+        setBusy(false);
         return;
       }
-      const info = await fetchVideoInfo(norm.url);
-      setDraft({ ...norm, title: info?.title ?? '', fetchedTitle: info?.title, channel: info?.channel, topic: 'Otros' });
-      setStep('text');
-    } finally {
+      const info = norm.youtubeId ? await fetchVideoInfo(norm.url) : undefined;
+      d = { ...norm, title: info?.title ?? '', fetchedTitle: info?.title, channel: info?.channel ?? authorFromUrl(norm.url), topic: 'Otros' };
+    } catch (e) {
+      setError(errorMessage(e));
       setBusy(false);
+      return;
     }
+    setDraft(d);
+    setStep('text');
+    // Sólo con el enlace: la app trae lo que dice el video y lo analiza
+    if (autoTranscript && ready) await autoAnalyze(d, '');
+    else setBusy(false);
   }
 
   async function paste() {
@@ -91,15 +109,38 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
     }
   }
 
-  async function analyze() {
-    if (!draft) return;
+  /** Trae la transcripción (si hace falta) y la analiza. */
+  async function autoAnalyze(d: Draft | undefined = draft, current = text) {
+    if (!d) return;
+    setError(undefined);
+    let t = current;
+    if (!t.trim()) {
+      ctrl.current?.abort();
+      ctrl.current = new AbortController();
+      setBusy('transcript');
+      try {
+        t = (await fetchTranscript(d.url, { onStatus: setTStatus, signal: ctrl.current.signal })).text;
+        setText(t);
+      } catch (e) {
+        if ((e as Error)?.name === 'AbortError') return;
+        setError(e instanceof TranscriptError ? e.message : errorMessage(e));
+        setManual(true);
+        setBusy(false);
+        return;
+      }
+    }
+    await analyze(d, t);
+  }
+
+  async function analyze(d: Draft | undefined = draft, t = text) {
+    if (!d) return;
     setBusy('ai');
     setError(undefined);
     try {
-      const a = await analyzeVideo({ title: draft.title, channel: draft.channel, text });
-      const title = !draft.title.trim() || draft.title === draft.fetchedTitle ? a.title : draft.title;
+      const a = await analyzeVideo({ title: d.title, channel: d.channel, text: t });
+      const title = !d.title.trim() || d.title === d.fetchedTitle ? a.title : d.title;
       setResult({ ...a, title, keepGoals: a.goals.map(() => true), keepRecipe: !!a.recipe });
-      setDraft({ ...draft, title, topic: a.topic });
+      setDraft({ ...d, title, topic: a.topic });
       setStep('review');
     } catch (e) {
       setError(e instanceof AiError ? e.message : errorMessage(e));
@@ -119,7 +160,7 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
     try {
       const r = withAnalysis ? result : undefined;
       const recipe = r?.keepRecipe ? r.recipe : undefined;
-      const fields = { title: draft.title, channel: draft.channel, topic: draft.topic, summary: r?.summary, keyPoints: r?.keyPoints, analyzed: !!r };
+      const fields = { title: draft.title, channel: draft.channel, topic: draft.topic, summary: r?.summary, keyPoints: r?.keyPoints, analyzed: !!r, ...(text.trim() ? { transcript: text } : {}) };
       let video: Video;
       if (existing) {
         video = await updateVideo(existing.id, { ...fields, ...(r ? {} : { summary: existing.summary, keyPoints: existing.keyPoints }), ...(r ? { recipe: recipe ?? existing.recipe ?? null } : {}) });
@@ -151,7 +192,7 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
     return (
       <div className="pt-1">
         <h1 className="text-2xl font-extrabold tracking-tight">Agregar video</h1>
-        <p className="text-sm text-muted">Pega el enlace del video de YouTube que te llamó la atención.</p>
+        <p className="text-sm text-muted">Pega el enlace del video: YouTube (corto o largo), TikTok, Instagram, X o Facebook.</p>
         <Card className="mt-4">
           <form
             noValidate
@@ -161,7 +202,7 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
             }}
           >
             <Field label="Enlace del video" htmlFor="v-link" error={error}>
-              <input id="v-link" type="text" inputMode="url" autoComplete="off" className={inputClass} placeholder="https://youtu.be/…" value={link} onChange={(e) => setLink(e.target.value)} />
+              <input id="v-link" type="text" inputMode="url" autoComplete="off" className={inputClass} placeholder="https://youtu.be/… · tiktok.com/… · instagram.com/reel/…" value={link} onChange={(e) => setLink(e.target.value)} />
             </Field>
             <div className="grid grid-cols-2 gap-2">
               <Button type="button" variant="secondary" onClick={() => void paste()}>
@@ -187,7 +228,7 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
           )}
         </Card>
         <p className="mt-4 px-1 text-sm leading-relaxed text-muted">
-          <strong className="text-text">Más rápido desde el celular:</strong> en la app de YouTube toca <em>Compartir</em> debajo del video y elige <em>Vitalia</em> (con la app instalada en el teléfono).
+          <strong className="text-text">Más rápido desde el celular:</strong> en YouTube, TikTok o Instagram toca <em>Compartir</em> en el video y elige <em>Vitalia</em> (con la app instalada en el teléfono).
         </p>
       </div>
     );
@@ -195,11 +236,21 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
 
   if (!draft) return null;
 
-  // ───────── Paso 2: texto ─────────
+  // ───────── Paso 2: lo que dice el video ─────────
   if (step === 'text') {
+    const working = busy === 'transcript' || busy === 'ai';
+    const platform = platformOf(draft.url);
     return (
       <div className="pt-1">
-        <BackTitle title={existing ? 'Analizar de nuevo' : 'Agregar video'} onBack={() => (existing ? navigate(`/videos/${existing.id}`) : setStep('link'))} />
+        <BackTitle
+          title={existing ? 'Analizar de nuevo' : 'Agregar video'}
+          onBack={() => {
+            ctrl.current?.abort();
+            setBusy(false);
+            if (existing) navigate(`/videos/${existing.id}`);
+            else setStep('link');
+          }}
+        />
         <Card className="mt-3">
           <div className="flex gap-3">
             <div className="w-28 shrink-0">
@@ -209,36 +260,55 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
               <label className="text-xs font-semibold text-muted" htmlFor="v-title">
                 Título
               </label>
-              <input id="v-title" className={cx(inputClass, 'min-h-10 py-1 text-sm font-semibold')} value={draft.title} placeholder="Título del video" onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+              <input id="v-title" className={cx(inputClass, 'min-h-10 py-1 text-sm font-semibold')} value={draft.title} placeholder={autoTranscript && ready ? 'Lo pongo yo al analizar' : 'Título del video'} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
               {draft.channel && <p className="mt-1 truncate text-xs text-muted">{draft.channel}</p>}
             </div>
           </div>
           <a href={draft.url} target="_blank" rel="noreferrer noopener" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-primary">
-            Abrir en YouTube <ExternalLink size={13} />
+            Abrir en {platform === 'Video' ? 'el navegador' : platform} <ExternalLink size={13} />
           </a>
         </Card>
 
-        <Card className="mt-3">
-          <Field label="Lo que dice el video" htmlFor="v-text" error={error} hint="Pega la transcripción completa, o un resumen si no la tienes. Mientras más completo, mejor.">
-            <TextArea id="v-text" rows={9} value={text} onChange={(e) => setText(e.target.value)} placeholder="Pega aquí la transcripción…" />
-          </Field>
-          <details className="rounded-2xl bg-surface-2 p-3 text-sm leading-relaxed">
-            <summary className="cursor-pointer font-semibold">¿Cómo copio la transcripción?</summary>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted">
-              <li>Abre el video en YouTube (en el computador es más fácil).</li>
-              <li>
-                Debajo del video toca <em>«…más»</em> en la descripción y luego <em>«Mostrar transcripción»</em>.
-              </li>
-              <li>Selecciona todo el texto de la transcripción, cópialo y pégalo aquí.</li>
-              <li>En el celular, si YouTube no te deja copiar, abre el video en Chrome con «Sitio de escritorio» activado, o pega un resumen del video.</li>
-            </ol>
-          </details>
-          <div className="mt-4 space-y-2">
-            {ready ? (
-              <Button block disabled={busy !== false || text.trim().length < 40} onClick={() => void analyze()}>
-                <Sparkles size={18} /> {busy === 'ai' ? 'Leyendo el video… (puede tardar un minuto)' : 'Sacar lo importante'}
-              </Button>
-            ) : (
+        {working && (
+          <Card className="mt-3" aria-live="polite">
+            <div className="flex items-center gap-3">
+              <Sparkles size={22} className="shrink-0 animate-pulse text-primary" />
+              <div className="flex-1">
+                <p className="font-bold">
+                  {busy === 'transcript' ? (tStatus === 'generando' ? 'Escuchando el video…' : 'Buscando lo que dice el video…') : 'Sacando lo importante…'}
+                </p>
+                <p className="text-sm text-muted">
+                  {busy === 'transcript'
+                    ? tStatus === 'generando'
+                      ? 'Este video no tiene subtítulos: lo estoy transcribiendo con IA. En videos largos puede tardar unos minutos.'
+                      : 'Un momento.'
+                    : 'Armando el resumen, las metas y la receta. Puede tardar hasta un minuto.'}
+                </p>
+              </div>
+            </div>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="mt-2"
+              onClick={() => {
+                ctrl.current?.abort();
+                setBusy(false);
+                setManual(true);
+              }}
+            >
+              Cancelar
+            </Button>
+          </Card>
+        )}
+
+        {!working && (
+          <Card className="mt-3">
+            {error && (
+              <p role="alert" className="mb-3 rounded-2xl bg-bad-soft px-3 py-2 text-sm font-semibold text-bad">
+                {error}
+              </p>
+            )}
+            {!ready ? (
               <div className="rounded-2xl bg-mid-soft p-3 text-sm">
                 Para sacar lo importante necesitas activar la IA.{' '}
                 <button type="button" className="font-semibold underline" onClick={() => navigate('/ajustes')}>
@@ -246,15 +316,67 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
                 </button>
                 .
               </div>
+            ) : autoTranscript && !manual ? (
+              <>
+                <p className="text-sm text-muted">{text.trim() ? 'Ya tengo lo que dice el video.' : 'Traigo yo solo lo que dice el video y saco lo importante.'}</p>
+                <Button block className="mt-3" onClick={() => void autoAnalyze()}>
+                  <Sparkles size={18} /> Sacar lo importante
+                </Button>
+                <button type="button" className="mt-3 text-sm font-semibold text-primary" onClick={() => setManual(true)}>
+                  Prefiero pegar la transcripción o un resumen
+                </button>
+              </>
+            ) : (
+              <>
+                {!autoTranscript && (
+                  <div className="mb-3 rounded-2xl bg-primary-soft p-3 text-sm">
+                    <strong>Sin copiar nada:</strong> activa la transcripción automática en{' '}
+                    <button type="button" className="font-semibold underline" onClick={() => navigate('/ajustes')}>
+                      Ajustes
+                    </button>{' '}
+                    y bastará con pegar el enlace.
+                  </div>
+                )}
+                <Field label="Lo que dice el video" htmlFor="v-text" hint="Pega la transcripción completa, o un resumen si no la tienes.">
+                  <TextArea id="v-text" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="Pega aquí la transcripción…" />
+                </Field>
+                <details className="rounded-2xl bg-surface-2 p-3 text-sm leading-relaxed">
+                  <summary className="cursor-pointer font-semibold">¿Cómo copio la transcripción de YouTube?</summary>
+                  <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted">
+                    <li>Abre el video en YouTube (en el computador es más fácil).</li>
+                    <li>
+                      Debajo del video toca <em>«…más»</em> y luego <em>«Mostrar transcripción»</em>.
+                    </li>
+                    <li>Selecciona todo el texto, cópialo y pégalo aquí.</li>
+                  </ol>
+                </details>
+                <Button block className="mt-3" disabled={text.trim().length < 40} onClick={() => void analyze()}>
+                  <Sparkles size={18} /> Sacar lo importante
+                </Button>
+                {autoTranscript && (
+                  <button
+                    type="button"
+                    className="mt-3 text-sm font-semibold text-primary"
+                    onClick={() => {
+                      setManual(false);
+                      setError(undefined);
+                    }}
+                  >
+                    Mejor que lo traiga solo
+                  </button>
+                )}
+              </>
             )}
             {!existing && (
-              <Button block variant="secondary" disabled={busy !== false} onClick={() => void save(false)}>
+              <Button block variant="secondary" className="mt-3" onClick={() => void save(false)}>
                 Guardar sólo el video
               </Button>
             )}
-          </div>
-          <p className="mt-3 text-xs leading-relaxed text-muted">Sólo se envía este texto y el título a Anthropic (Claude) con tu clave. Nada más sale de tu teléfono.</p>
-        </Card>
+            <p className="mt-3 text-xs leading-relaxed text-muted">
+              {autoTranscript ? 'El enlace se envía a Supadata para sacar la transcripción, y el texto a Anthropic (Claude) para analizarlo, con tus claves.' : 'El texto y el título se envían a Anthropic (Claude) con tu clave.'} Nada más sale de tu teléfono.
+            </p>
+          </Card>
+        )}
       </div>
     );
   }

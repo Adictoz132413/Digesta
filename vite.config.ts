@@ -12,11 +12,12 @@ const base = process.env.BASE_PATH ?? '/';
 
 /**
  * Política de seguridad de contenido (sólo en producción). Sólo se permite:
- * miniaturas y título de YouTube, su reproductor sin cookies y la IA de Anthropic.
+ * miniaturas y título de YouTube, su reproductor sin cookies, la IA de Anthropic
+ * y la transcripción automática de Supadata.
  */
 const CSP =
   "default-src 'self'; img-src 'self' blob: data: https://i.ytimg.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; " +
-  "connect-src 'self' https://api.anthropic.com https://www.youtube.com; frame-src https://www.youtube-nocookie.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";
+  "connect-src 'self' https://api.anthropic.com https://www.youtube.com https://api.supadata.ai; frame-src https://www.youtube-nocookie.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";
 
 function cspPlugin(): Plugin {
   return {

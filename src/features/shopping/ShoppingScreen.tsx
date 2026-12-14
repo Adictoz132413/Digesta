@@ -1,8 +1,8 @@
 /** Lista de compras: ingredientes de las recetas y lo que agregues a mano. */
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Check, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
+import { Check, Copy, MessageCircle, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
-import { addIngredients, clearBought, deleteShopping, listShopping, toggleShopping } from '@/db/shopping';
+import { addIngredients, clearBought, deleteShopping, listShopping, shoppingText, toggleShopping, whatsappUrl } from '@/db/shopping';
 import type { ShoppingItem } from '@/domain/types';
 import { Button, EmptyState, IconButton, cx, errorMessage, inputClass, useToast } from '@/components/ui';
 
@@ -44,6 +44,31 @@ export function ShoppingScreen() {
           <Plus size={20} />
         </Button>
       </form>
+
+      {pending.length > 0 && (
+        <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
+          <a
+            href={whatsappUrl(shoppingText(items))}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[#25D366] px-4 text-[15px] font-semibold text-white shadow-card transition active:scale-[0.98]"
+          >
+            <MessageCircle size={19} /> Compartir por WhatsApp
+          </a>
+          <Button
+            variant="secondary"
+            aria-label="Copiar la lista"
+            onClick={() =>
+              void navigator.clipboard
+                .writeText(shoppingText(items))
+                .then(() => toast('Lista copiada'))
+                .catch(() => toast('No pude copiar la lista', { tone: 'error' }))
+            }
+          >
+            <Copy size={18} />
+          </Button>
+        </div>
+      )}
 
       {items.length === 0 ? (
         <div className="mt-6">

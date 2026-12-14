@@ -28,6 +28,31 @@ export function extractUrl(text: string): string | undefined {
   return m ? m[0].replace(/[).,;]+$/, '') : undefined;
 }
 
+export type Platform = 'YouTube' | 'TikTok' | 'Instagram' | 'X' | 'Facebook' | 'Video';
+
+/** Plataforma del enlace (para el ícono y para saber de dónde viene). */
+export function platformOf(url: string): Platform {
+  const h = (() => {
+    try {
+      return new URL(url).hostname.replace(/^www\.|^m\.|^vm\.|^vt\./, '');
+    } catch {
+      return '';
+    }
+  })();
+  if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(h)) return 'YouTube';
+  if (/(^|\.)tiktok\.com$/.test(h)) return 'TikTok';
+  if (/(^|\.)(instagram\.com|instagr\.am)$/.test(h)) return 'Instagram';
+  if (/(^|\.)(x\.com|twitter\.com)$/.test(h)) return 'X';
+  if (/(^|\.)(facebook\.com|fb\.watch)$/.test(h)) return 'Facebook';
+  return 'Video';
+}
+
+/** Autor que viene en el enlace (TikTok: /@usuario/video/…). */
+export function authorFromUrl(url: string): string | undefined {
+  const m = url.match(/tiktok\.com\/(@[\w.-]+)/i);
+  return m ? m[1] : undefined;
+}
+
 export const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 export const thumbnailUrl = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 export const embedUrl = (id: string) => `https://www.youtube-nocookie.com/embed/${id}?rel=0`;
@@ -38,7 +63,9 @@ export function normalizeVideoUrl(input: string): { url: string; youtubeId?: str
   const youtubeId = parseYouTubeId(raw);
   if (youtubeId) return { url: watchUrl(youtubeId), youtubeId };
   try {
-    return { url: new URL(raw).toString() };
+    const u = new URL(raw);
+    for (const k of [...u.searchParams.keys()]) if (/^(utm_|igshid|igsh|si$|_r$|_t$|is_from_webapp|sender_device|share_)/i.test(k)) u.searchParams.delete(k);
+    return { url: u.toString() };
   } catch {
     throw new ValidationError('Pega el enlace completo del video (empieza por https://).');
   }
@@ -71,6 +98,7 @@ export interface VideoInput {
   keyPoints?: string[];
   recipe?: Recipe;
   notes?: string;
+  transcript?: string;
   analyzed?: boolean;
 }
 
@@ -114,6 +142,7 @@ export async function addVideo(input: VideoInput): Promise<Video> {
     keyPoints: (input.keyPoints ?? []).map((k) => k.trim()).filter(Boolean),
     recipe: cleanRecipe(input.recipe),
     notes: clean(input.notes),
+    transcript: clean(input.transcript),
     favorite: false,
     analyzedAt: input.analyzed ? now : undefined,
     createdAt: now,
@@ -134,6 +163,7 @@ export async function updateVideo(id: string, patch: Partial<Omit<VideoInput, 'u
   if ('summary' in patch) next.summary = clean(patch.summary);
   if (patch.keyPoints) next.keyPoints = patch.keyPoints.map((k) => k.trim()).filter(Boolean);
   if ('notes' in patch) next.notes = clean(patch.notes);
+  if ('transcript' in patch) next.transcript = clean(patch.transcript);
   if (patch.favorite !== undefined) next.favorite = patch.favorite;
   if (patch.recipe !== undefined) next.recipe = patch.recipe === null ? undefined : cleanRecipe(patch.recipe);
   if (patch.analyzed) next.analyzedAt = Date.now();

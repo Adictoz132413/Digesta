@@ -4,7 +4,7 @@ import { ArrowLeft, ChefHat, ExternalLink, Play, Sparkles, Star, Trash2 } from '
 import { useEffect, useState } from 'react';
 import { getDb } from '@/db/db';
 import { sortGoals, toggleGoal } from '@/db/goals';
-import { deleteVideo, embedUrl, syncGoalSource, updateVideo } from '@/db/videos';
+import { deleteVideo, embedUrl, platformOf, syncGoalSource, updateVideo } from '@/db/videos';
 import { formatShortDate, dayKey } from '@/domain/dates';
 import { VIDEO_TOPICS, type VideoTopic } from '@/domain/types';
 import { navigate } from '@/lib/router';
@@ -112,14 +112,14 @@ export function VideoDetailScreen({ id }: { id: string }) {
           ))}
         </select>
         <a href={video.url} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-10 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-primary">
-          Abrir en YouTube <ExternalLink size={14} />
+          Abrir en {platformOf(video.url) === 'Video' ? 'el navegador' : platformOf(video.url)} <ExternalLink size={14} />
         </a>
       </div>
 
       {!video.analyzedAt && !video.summary && (
         <Card className="mt-4 border-primary/40">
           <p className="font-bold">Saca lo importante de este video</p>
-          <p className="mt-1 text-sm text-muted">Pega la transcripción y Vitalia arma el resumen, las metas y la receta si es de cocina.</p>
+          <p className="mt-1 text-sm text-muted">Vitalia arma el resumen, las metas y la receta si es de cocina.</p>
           <Button className="mt-3" block onClick={() => navigate(`/agregar?video=${video.id}`)}>
             <Sparkles size={18} /> Sacar lo importante
           </Button>

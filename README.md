@@ -11,17 +11,18 @@ Aplicación web personal, instalable en Android (PWA), para guardar los videos d
 
 ## Cómo se usa
 
-1. **Agregar un video**: pega el enlace de YouTube o, con la app instalada, usa **Compartir → Vitalia** desde la app de YouTube. La app trae el título y la miniatura.
-2. **Pega la transcripción** (en YouTube: «…más» → «Mostrar transcripción») o un resumen del video.
+1. **Agregar un video**: pega el enlace (YouTube corto o largo, TikTok, Instagram, X o Facebook) o, con la app instalada, usa **Compartir → Vitalia**.
+2. **Transcripción automática** (opcional, con tu clave gratis de [Supadata](https://supadata.ai)): la app trae sola lo que dice el video; si no tiene subtítulos, lo transcribe con IA. Sin ella, pegas la transcripción o un resumen.
 3. **Sacar lo importante**: la IA (Claude, de Anthropic, con tu propia clave) arma el resumen, las metas y la receta. Revisas y guardas.
+4. **Lista de compras** con los ingredientes que faltan, para compartir por WhatsApp.
 
 Sin IA también puedes guardar videos, escribir notas, metas y recetas a mano.
 
 ## Privacidad
 
 - Todo se guarda en el teléfono (IndexedDB). Sin cuentas, publicidad ni rastreadores.
-- La app sólo se conecta a: YouTube (título por oEmbed, miniaturas y reproductor sin cookies) y Anthropic (sólo si usas la IA: se envía el texto que pegas y el título).
-- La clave de la IA se guarda sólo en el teléfono y no va en las copias de seguridad.
+- La app sólo se conecta a: YouTube (título por oEmbed, miniaturas y reproductor sin cookies), Supadata (sólo si activas la transcripción automática: se envía el enlace) y Anthropic (sólo si usas la IA: se envía el texto del video y el título).
+- Las claves de la IA y de Supadata se guardan sólo en el teléfono y no van en las copias de seguridad.
 - Copias de seguridad en JSON desde **Ajustes** (también importa las metas de una copia de DIGESTA).
 
 ## Desarrollo

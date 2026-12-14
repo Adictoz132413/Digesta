@@ -36,6 +36,7 @@ export const videoSchema = z.object({
   keyPoints: z.array(z.string().trim().min(1).max(1000)).max(60),
   recipe: recipeSchema.optional(),
   notes: optText(20000),
+  transcript: optText(1_000_000),
   favorite: z.boolean(),
   analyzedAt: ms.optional(),
   createdAt: ms,

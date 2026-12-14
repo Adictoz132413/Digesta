@@ -1,7 +1,7 @@
 /** Piezas compartidas de los videos: íconos de tema, miniatura y tarjeta. */
 import { ChefHat, ListChecks, PlaySquare, Star } from 'lucide-react';
 import type { Video, VideoTopic } from '@/domain/types';
-import { thumbnailUrl } from '@/db/videos';
+import { platformOf, thumbnailUrl } from '@/db/videos';
 import { cx } from '@/components/ui';
 
 export const TOPIC_ICON: Record<VideoTopic, string> = {
@@ -15,12 +15,13 @@ export const TOPIC_ICON: Record<VideoTopic, string> = {
   Otros: '✨',
 };
 
-export function VideoThumb({ video, className }: { video: Pick<Video, 'youtubeId' | 'title'>; className?: string }) {
+export function VideoThumb({ video, className }: { video: Pick<Video, 'youtubeId' | 'title'> & { url?: string }; className?: string }) {
   return video.youtubeId ? (
     <img src={thumbnailUrl(video.youtubeId)} alt="" loading="lazy" className={cx('aspect-video w-full rounded-xl bg-surface-3 object-cover', className)} />
   ) : (
-    <div className={cx('flex aspect-video w-full items-center justify-center rounded-xl bg-surface-3 text-muted', className)}>
-      <PlaySquare size={28} />
+    <div className={cx('flex aspect-video w-full flex-col items-center justify-center gap-1 rounded-xl bg-surface-3 text-muted', className)}>
+      <PlaySquare size={26} />
+      {video.url && <span className="text-[11px] font-bold uppercase tracking-wide">{platformOf(video.url)}</span>}
     </div>
   );
 }

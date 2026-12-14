@@ -12,6 +12,7 @@ import { navigate } from '@/lib/router';
 import { BUILD_TIME, checkForAppUpdate } from '@/lib/appUpdate';
 import { Button, Card, SectionTitle, Segmented, errorMessage, useConfirm, useToast } from '@/components/ui';
 import { AiSection } from './AiSection';
+import { TranscriptSection } from './TranscriptSection';
 
 export function SettingsScreen() {
   const settings = useSettings();
@@ -29,6 +30,7 @@ export function SettingsScreen() {
       <p className="text-sm text-muted">Inteligencia artificial, copias de seguridad y preferencias.</p>
 
       <AiSection />
+      <TranscriptSection />
 
       <SectionTitle>Apariencia</SectionTitle>
       <Card>
@@ -142,7 +144,7 @@ function BackupSection() {
     <>
       <SectionTitle>Copia de seguridad</SectionTitle>
       <Card>
-        <p className="mb-3 text-sm text-muted">Guarda tus videos, recetas, notas, metas y lista de compras en un archivo. Guárdalo en un lugar seguro. La clave de la IA no se incluye.</p>
+        <p className="mb-3 text-sm text-muted">Guarda tus videos, recetas, notas, metas y lista de compras en un archivo. Guárdalo en un lugar seguro. Las claves de la IA y de Supadata no se incluyen.</p>
         <div className="grid grid-cols-2 gap-2">
           <Button onClick={exportJson} disabled={busy}>
             <Download size={18} /> Exportar
@@ -193,7 +195,8 @@ function PrivacySection() {
           <ul className="list-disc space-y-1 pl-4 text-sm leading-relaxed text-muted">
             <li>Tus videos, metas, recetas y notas se guardan sólo en este teléfono. No hay cuentas, publicidad ni rastreadores.</li>
             <li>Para mostrar el título y la miniatura de un video, la app consulta a YouTube; el reproductor usa el modo de privacidad mejorada de YouTube.</li>
-            <li>Si usas la IA, el texto que pegas para analizar se envía a Anthropic (Claude) con tu clave.</li>
+            <li>Si usas la IA, el texto del video se envía a Anthropic (Claude) con tu clave.</li>
+            <li>Si usas la transcripción automática, el enlace del video se envía a Supadata con tu clave.</li>
           </ul>
         </div>
         <div className="mt-4 flex gap-3 border-t border-border pt-4">

@@ -19,10 +19,10 @@ export function Welcome({ onClose }: { onClose: () => void }) {
     >
       <ul className="space-y-4 py-2">
         <Item icon={<PlaySquare size={22} />} title="Guarda videos">
-          Pega el enlace de un video de YouTube, o compártelo desde la app de YouTube con «Compartir → Vitalia».
+          Pega el enlace de un video de YouTube, TikTok o Instagram, o compártelo desde esas apps con «Compartir → Vitalia».
         </Item>
         <Item icon={<ListChecks size={22} />} title="Convierte consejos en metas">
-          Pega la transcripción y la IA saca lo importante y lo vuelve metas para ir tachando.
+          La IA saca lo importante del video y lo vuelve metas para ir tachando.
         </Item>
         <Item icon={<ChefHat size={22} />} title="Guarda recetas">
           De los videos de cocina saco los ingredientes, las cantidades y los pasos, con lista de compras.

@@ -47,6 +47,8 @@ export interface Video {
   recipe?: Recipe;
   /** Notas propias. */
   notes?: string;
+  /** Lo que dice el video (para analizarlo de nuevo sin volver a transcribir). */
+  transcript?: string;
   favorite: boolean;
   /** Cuándo se analizó con la IA. */
   analyzedAt?: number;
