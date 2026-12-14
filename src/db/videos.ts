@@ -82,6 +82,8 @@ export function normalizeVideoUrl(input: string): { url: string; youtubeId?: str
   if (youtubeId) return { url: watchUrl(youtubeId), youtubeId };
   try {
     const u = new URL(raw);
+    // En TikTok e Instagram el video va en la ruta: todo lo que sigue al «?» es rastreo
+    if (['TikTok', 'Instagram'].includes(platformOf(raw))) u.search = '';
     for (const k of [...u.searchParams.keys()]) if (/^(utm_|igshid|igsh|si$|_r$|_t$|is_from_webapp|sender_device|share_)/i.test(k)) u.searchParams.delete(k);
     return { url: u.toString() };
   } catch {
@@ -146,7 +148,8 @@ export async function findVideoByUrl(url: string): Promise<Video | undefined> {
     const hit = await db.videos.where('youtubeId').equals(youtubeId).first();
     if (hit) return hit;
   }
-  return (await db.videos.toArray()).find((v) => v.url === u);
+  // Los guardados antes pueden tener el enlace con rastreo
+  return (await db.videos.toArray()).find((v) => v.url === u || normalizeVideoUrl(v.url).url === u);
 }
 
 export async function addVideo(input: VideoInput): Promise<Video> {

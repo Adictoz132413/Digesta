@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { openDbForTests } from '@/db/db';
-import { addVideo, coverOf, playerFor, updateVideo } from '@/db/videos';
+import { addVideo, coverOf, findVideoByUrl, playerFor, updateVideo } from '@/db/videos';
 import { exportBackupJson, importBackup } from '@/db/backup';
 import { wipeAll } from '@/db/repo';
 import { userMessage } from '@/ai/client';
@@ -77,6 +77,17 @@ describe('ver el video dentro de la app', () => {
     expect(playerFor({ url: 'https://www.instagram.com/reels/C1abc_-9/' })?.src).toBe('https://www.instagram.com/reel/C1abc_-9/embed/');
     expect(playerFor({ url: 'https://www.instagram.com/cocina/p/C1abc_-9/' })?.src).toBe('https://www.instagram.com/p/C1abc_-9/embed/');
     expect(playerFor({ url: 'https://x.com/a/status/1' })).toBeUndefined();
+  });
+});
+
+describe('mismo video con otro enlace', () => {
+  it('no se repite aunque cambien los códigos de rastreo, ni con los guardados antes', async () => {
+    const reel = 'https://www.instagram.com/reel/DgyELAlR0yo/';
+    const v = await addVideo({ url: `${reel}?utm_source=ig_web_copy_link&hvrq=MzRl==&avpt=MzRl==`, title: 'Ñoquis', topic: 'Recetas' });
+    expect(v.url).toBe(reel);
+    const { getDb } = await import('@/db/db');
+    await getDb().videos.put({ ...v, url: `${reel}?hvrq=MzRl%3D%3D` });
+    expect((await findVideoByUrl(`${reel}?igsh=otro`))?.id).toBe(v.id);
   });
 });
 
