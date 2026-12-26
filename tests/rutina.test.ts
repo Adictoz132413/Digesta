@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDbForTests } from '@/db/db';
-import { chooseMeal, clearChecks, deleteRoutine, doneToday, getRoutine, inWords, mealToShopping, nowStatus, saveRoutineDraft, toggleCheck, toggleStep } from '@/db/routine';
+import { addMeal, chooseMeal, clearChecks, deleteMeal, deleteRoutine, parseIngredientLine, doneToday, getRoutine, inWords, mealToShopping, nowStatus, saveRoutineDraft, toggleCheck, toggleStep } from '@/db/routine';
 import { listShopping } from '@/db/shopping';
 import { exportBackupJson, importBackup } from '@/db/backup';
 import { wipeAll } from '@/db/repo';
@@ -179,5 +179,39 @@ describe('mi rutina guardada', () => {
     delete old.data.routines;
     await importBackup(JSON.stringify(old), 'merge');
     expect(await getRoutine()).not.toBeNull();
+  });
+});
+
+describe('meriendas a mano', () => {
+  it('lee cada ingrediente con su cantidad', () => {
+    expect(parseIngredientLine('* 200 g de yogur griego Pasco.')).toEqual({ item: 'Yogur griego Pasco', quantity: '200 g' });
+    expect(parseIngredientLine('1 banano.')).toEqual({ item: 'Banano', quantity: '1' });
+    expect(parseIngredientLine('- 30 g de avena')).toEqual({ item: 'Avena', quantity: '30 g' });
+    expect(parseIngredientLine('15 g de mantequilla de maní')).toEqual({ item: 'Mantequilla de maní', quantity: '15 g' });
+    expect(parseIngredientLine('2 cucharadas de miel')).toEqual({ item: 'Miel', quantity: '2 cucharadas' });
+    expect(parseIngredientLine('canela al gusto')).toEqual({ item: 'Canela al gusto' });
+    expect(parseIngredientLine('   ')).toBeUndefined();
+  });
+
+  it('se agrega a la rutina, va a Compras y se puede quitar', async () => {
+    const r = await saveRoutineDraft(draft());
+    await addMeal({ name: 'Yogur griego con banano', kcal: 455.6, protein: 27, ingredientsText: '* 200 g de yogur griego Pasco.\n* 1 banano.\n\n* 30 g de avena.' });
+    const saved = (await getRoutine())!;
+    const m = saved.meals.at(-1)!;
+    expect(m).toMatchObject({ name: 'Yogur griego con banano', kcal: 456, protein: 27 });
+    expect(m.ingredients).toHaveLength(3);
+    expect(await mealToShopping(saved, m.id)).toBe(3);
+    await chooseMeal(m.id);
+    await deleteMeal(m.id);
+    const after = (await getRoutine())!;
+    expect(after.meals).toHaveLength(r.meals.length);
+    expect(after.chosenMealId).toBeUndefined();
+  });
+
+  it('sin nombre, se arma con los ingredientes', async () => {
+    await saveRoutineDraft(draft());
+    await addMeal({ ingredientsText: '1 banano\n30 g de avena' });
+    expect((await getRoutine())!.meals.at(-1)!.name).toBe('Banano, avena');
+    await expect(addMeal({ ingredientsText: ' ' })).rejects.toThrow();
   });
 });

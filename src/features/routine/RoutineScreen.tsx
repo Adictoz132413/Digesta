@@ -5,13 +5,13 @@
  * Se carga pegando el texto o subiendo el PDF: la IA lo ordena.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CalendarClock, CalendarDays, Check, FileUp, Lightbulb, RefreshCw, ShoppingCart, Sparkles, Trash2 } from 'lucide-react';
+import { CalendarClock, CalendarDays, Check, FileUp, Lightbulb, Plus, RefreshCw, ShoppingCart, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { aiReady, readRoutine } from '@/ai/ai';
-import { chooseMeal, clearChecks, deleteRoutine, doneToday, getRoutine, inWords, mealToShopping, nowStatus, saveRoutineDraft, toggleCheck, toggleStep } from '@/db/routine';
+import { addMeal, chooseMeal, clearChecks, deleteMeal, deleteRoutine, doneToday, getRoutine, inWords, mealToShopping, nowStatus, saveRoutineDraft, toggleCheck, toggleStep } from '@/db/routine';
 import { formatShortDate, todayKey } from '@/domain/dates';
 import type { Routine, RoutineMeal, RoutineStep } from '@/domain/types';
-import { Button, Card, EmptyState, Sheet, TextArea, cx, errorMessage, useConfirm, useToast } from '@/components/ui';
+import { Button, Card, EmptyState, Field, IconButton, Sheet, TextArea, cx, errorMessage, inputClass, useConfirm, useToast } from '@/components/ui';
 
 /** Hora actual (minutos desde la medianoche); se actualiza cada 30 s. */
 function useMinutes(): number {
@@ -165,7 +165,11 @@ function Facts({ m }: { m: RoutineMeal }) {
 
 function Meals({ routine: r, run }: { routine: Routine; run: Run }) {
   const toast = useToast();
-  if (!r.meals.length) return null;
+  const confirm = useConfirm();
+  const [adding, setAdding] = useState(false);
+  const remove = async (m: RoutineMeal) => {
+    if (await confirm({ title: 'Quitar esta merienda', message: m.name, confirmLabel: 'Quitar', danger: true })) await run(deleteMeal(m.id));
+  };
   const chosen = r.meals.find((m) => m.id === r.chosenMealId);
   const others = r.meals.filter((m) => m !== chosen);
   const toShopping = async (m: RoutineMeal) => {
@@ -189,7 +193,11 @@ function Meals({ routine: r, run }: { routine: Routine; run: Run }) {
             <Facts m={chosen} />
           </div>
           {chosen.ingredients.length > 0 && (
-            <Button variant="soft" size="sm" className="mt-3" onClick={() => void toShopping(chosen)}>
+            <p className="mt-2 text-sm text-muted">{chosen.ingredients.map((i) => (i.quantity ? `${i.quantity} ${i.item.charAt(0).toLowerCase()}${i.item.slice(1)}` : i.item)).join(' · ')}</p>
+          )}
+          {chosen.ingredients.length > 0 && (
+            <Button
+ variant="soft" size="sm" className="mt-3" onClick={() => void toShopping(chosen)}>
               <ShoppingCart size={16} /> Agregar a Compras
             </Button>
           )}
@@ -210,13 +218,89 @@ function Meals({ routine: r, run }: { routine: Routine; run: Run }) {
                 <Button variant="secondary" size="sm" onClick={() => void run(chooseMeal(m.id))} aria-label={`Elegir: ${m.name}`}>
                   Elegir
                 </Button>
+                <IconButton label={`Quitar: ${m.name}`} className="-mr-2 size-9" onClick={() => void remove(m)}>
+                  <Trash2 size={16} />
+                </IconButton>
               </li>
             ))}
           </ul>
         </>
       )}
       {r.mealsFootnote && <p className="mt-2 px-1 text-xs text-muted">{r.mealsFootnote}</p>}
+      <Button variant="ghost" size="sm" className="mt-2" onClick={() => setAdding(true)}>
+        <Plus size={16} /> Agregar merienda
+      </Button>
+      <MealSheet open={adding} onClose={() => setAdding(false)} />
     </section>
+  );
+}
+
+function MealSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const toast = useToast();
+  const [name, setName] = useState('');
+  const [kcal, setKcal] = useState('');
+  const [protein, setProtein] = useState('');
+  const [ingredients, setIngredients] = useState('');
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    if (!open) return;
+    setName('');
+    setKcal('');
+    setProtein('');
+    setIngredients('');
+    setError(undefined);
+  }, [open]);
+
+  const num = (v: string) => (v.trim() ? Number(v.replace(',', '.')) : undefined);
+  const save = async () => {
+    if (!name.trim() && !ingredients.trim()) {
+      setError('Escribe la merienda o sus ingredientes.');
+      return;
+    }
+    try {
+      await addMeal({ name, kcal: num(kcal), protein: num(protein), ingredientsText: ingredients });
+      toast('Merienda agregada');
+      onClose();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      title="Agregar merienda"
+      size="auto"
+      footer={
+        <Button block onClick={() => void save()}>
+          <Plus size={17} /> Agregar
+        </Button>
+      }
+    >
+      <div className="space-y-4">
+        <Field label="Nombre (opcional)" htmlFor="merienda-nombre">
+          <input id="merienda-nombre" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="Yogur con banano y avena" />
+        </Field>
+        <Field label="Ingredientes, uno por línea" htmlFor="merienda-ingredientes" hint="Así: 30 g de avena">
+          <TextArea id="merienda-ingredientes" rows={5} value={ingredients} onChange={(e) => setIngredients(e.target.value)} placeholder={'200 g de yogur griego\n1 banano'} />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Calorías (opcional)" htmlFor="merienda-kcal">
+            <input id="merienda-kcal" inputMode="numeric" className={inputClass} value={kcal} onChange={(e) => setKcal(e.target.value)} placeholder="kcal" />
+          </Field>
+          <Field label="Proteína (opcional)" htmlFor="merienda-proteina">
+            <input id="merienda-proteina" inputMode="numeric" className={inputClass} value={protein} onChange={(e) => setProtein(e.target.value)} placeholder="gramos" />
+          </Field>
+        </div>
+        {error && (
+          <p className="rounded-2xl bg-bad-soft p-3 text-sm font-semibold text-bad" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    </Sheet>
   );
 }
 

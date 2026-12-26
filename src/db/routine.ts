@@ -139,3 +139,43 @@ export function inWords(min: number): string {
   const m = min % 60;
   return m ? `en ${h} h ${m} min` : `en ${h} h`;
 }
+
+// ----- Meriendas a mano -----
+
+const UNIT = String.raw`(?:g|gr|gramos?|kg|ml|l|litros?|tazas?|cucharadas?|cucharaditas?|cdas?|cditas?|rebanadas?|tajadas?|unidad(?:es)?|latas?|pizcas?)`;
+const LINE = new RegExp(String.raw`^((?:\d+(?:[.,/]\d+)?|medi[oa]|un[oa]?)\s*${UNIT}?\.?)\s+(?:de\s+)?(.+)$`, 'i');
+
+/** "200 g de yogur griego" -> { item: "Yogur griego", quantity: "200 g" }. */
+export function parseIngredientLine(line: string): { item: string; quantity?: string } | undefined {
+  const t = line.replace(/^\s*(?:[-*\u2022]|\d+[.)])\s+/, '').trim().replace(/\.$/, '');
+  if (!t) return undefined;
+  const m = LINE.exec(t);
+  const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+  if (!m) return { item: cap(t).slice(0, 200) };
+  return { item: cap(m[2].trim()).slice(0, 200), quantity: m[1].trim().slice(0, 120) };
+}
+
+export interface MealInput {
+  name?: string;
+  kcal?: number;
+  protein?: number;
+  /** Un ingrediente por linea. */
+  ingredientsText: string;
+}
+
+/** Agrega una merienda a la rutina. Sin nombre, se arma con los ingredientes. */
+export async function addMeal(input: MealInput): Promise<void> {
+  const ingredients = input.ingredientsText
+    .split(/\r?\n/)
+    .map(parseIngredientLine)
+    .filter((x): x is { item: string; quantity?: string } => !!x)
+    .slice(0, 40);
+  const name = (input.name?.trim() || ingredients.map((i) => i.item.charAt(0).toLowerCase() + i.item.slice(1)).join(', ')).slice(0, 300);
+  if (!name) throw new ValidationError('Escribe la merienda o sus ingredientes');
+  const n = (v?: number) => (v === undefined || !Number.isFinite(v) || v < 0 ? undefined : Math.round(v));
+  await change((r) => ({ ...r, meals: [...r.meals, { id: newId(), name: name.charAt(0).toUpperCase() + name.slice(1), kcal: n(input.kcal), protein: n(input.protein), ingredients }] }));
+}
+
+export function deleteMeal(mealId: string) {
+  return change((r) => ({ ...r, meals: r.meals.filter((m) => m.id !== mealId), chosenMealId: r.chosenMealId === mealId ? undefined : r.chosenMealId }));
+}
