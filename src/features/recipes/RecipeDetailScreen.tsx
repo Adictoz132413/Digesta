@@ -3,19 +3,20 @@
  * (pantalla siempre encendida) y envío de ingredientes a la lista de compras.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, Check, ChefHat, Clock, Pencil, Play, ShoppingCart, Users, X } from 'lucide-react';
+import { ArrowLeft, Check, ChefHat, Clock, Pencil, Play, ShoppingCart, Trash2, Users, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { getDb } from '@/db/db';
 import { addIngredients } from '@/db/shopping';
-import { coverOf, playerFor, updateVideo } from '@/db/videos';
+import { coverOf, deleteVideo, playerFor, updateVideo } from '@/db/videos';
 import { PlayerFrame } from '@/features/videos/VideoPlayer';
 import type { Recipe } from '@/domain/types';
 import { usePro } from '@/lib/edition';
 import { navigate, useRoute } from '@/lib/router';
-import { Button, Card, EmptyState, Field, IconButton, SectionTitle, Sheet, Switch, TextArea, cx, errorMessage, inputClass, useToast } from '@/components/ui';
+import { Button, Card, EmptyState, Field, IconButton, SectionTitle, Sheet, Switch, TextArea, cx, errorMessage, inputClass, useConfirm, useToast } from '@/components/ui';
 
 export function RecipeDetailScreen({ videoId }: { videoId: string }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const route = useRoute();
   const pro = usePro();
   const [watching, setWatching] = useState(false);
@@ -46,6 +47,27 @@ export function RecipeDetailScreen({ videoId }: { videoId: string }) {
       toast(n ? `Agregué ${n} ${n === 1 ? 'ingrediente' : 'ingredientes'} a la lista de compras` : 'Esos ingredientes ya estaban en la lista', {
         action: { label: 'Ver lista', onClick: () => navigate('/compras') },
       });
+    } catch (e) {
+      toast(errorMessage(e), { tone: 'error' });
+    }
+  };
+
+  /** Video de cocina: se borra entero. Video de otro tema: sólo se le quita la receta. */
+  const removeRecipe = async () => {
+    if (!r) return;
+    const whole = video.topic === 'Recetas';
+    const ok = await confirm({
+      title: '¿Borrar esta receta?',
+      message: whole ? `Se borra «${r.name}» y su video de este teléfono. No se puede deshacer.` : `Se quita la receta «${r.name}»; el video y su resumen se quedan.`,
+      confirmLabel: 'Borrar receta',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      if (whole) await deleteVideo(video.id, true);
+      else await updateVideo(video.id, { recipe: null });
+      toast('Receta borrada');
+      navigate('/recetas', { replace: true });
     } catch (e) {
       toast(errorMessage(e), { tone: 'error' });
     }
@@ -182,6 +204,10 @@ export function RecipeDetailScreen({ videoId }: { videoId: string }) {
               </Card>
             </>
           )}
+
+          <Button variant="ghost" block className="mt-8 text-bad" onClick={() => void removeRecipe()}>
+            <Trash2 size={17} /> Borrar receta
+          </Button>
         </>
       )}
 
