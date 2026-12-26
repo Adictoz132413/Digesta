@@ -7,7 +7,7 @@ import { updateSettings, wipeAll } from '@/db/repo';
 import { formatDateTime, todayKey } from '@/domain/dates';
 import type { Settings, ThemePref } from '@/domain/types';
 import { downloadText, readFileText } from '@/lib/download';
-import { usePro } from '@/lib/edition';
+import { EDITIONS_ON, usePro } from '@/lib/edition';
 import { useSettings } from '@/lib/hooks';
 import { navigate } from '@/lib/router';
 import { BUILD_TIME, checkForAppUpdate } from '@/lib/appUpdate';
@@ -50,7 +50,7 @@ export function SettingsScreen() {
         />
       </Card>
 
-      <ProSection />
+      {EDITIONS_ON && <ProSection />}
       <BackupSection />
       <PrivacySection />
       <DangerSection />

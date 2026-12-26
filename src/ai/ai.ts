@@ -101,3 +101,35 @@ export async function testAi(prefs: AiPrefs): Promise<string> {
   const a = await analyzeVideo({ title: 'Prueba', text: 'Hoy les enseño a hacer arepas: 2 tazas de harina de maíz, 2 tazas de agua tibia y una pizca de sal. Amasen 3 minutos, formen las arepas y ásenlas 5 minutos por lado.' }, prefs);
   return a.recipe ? `Funciona. Entendí la receta: ${a.recipe.name.toLowerCase()} (${a.recipe.ingredients.length} ingredientes).` : 'Funciona.';
 }
+
+/** Lo que la IA saca de la rutina que escribio la persona. */
+export interface RoutineDraft {
+  title: string;
+  intro?: string;
+  scheduleTitle?: string;
+  steps: { start?: string; end?: string; label: string; text: string }[];
+  mealsTitle?: string;
+  mealsIntro?: string;
+  meals: { name: string; kcal?: number; protein?: number; ingredients: { item: string; quantity?: string }[] }[];
+  /** Posicion de la opcion elegida, si la rutina dice cual. */
+  chosenMeal?: number;
+  mealsFootnote?: string;
+  notes: { title: string; text: string }[];
+  planTitle?: string;
+  planIntro?: string;
+  dates: { date: string; text: string }[];
+  planNote?: { title: string; text: string };
+  checklistTitle?: string;
+  checklist: string[];
+}
+
+/** La rutina en texto pegado o en un PDF (base64, sin el prefijo data:). */
+export interface RoutineInput {
+  text?: string;
+  pdfBase64?: string;
+}
+
+/** Ordena la rutina con la IA. Lanza AiError si no se pudo. */
+export async function readRoutine(input: RoutineInput, prefs: AiPrefs = readAiPrefs(), today = new Date()): Promise<RoutineDraft> {
+  return (await client()).callRoutine(input, prefs, today);
+}

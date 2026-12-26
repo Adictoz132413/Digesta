@@ -2,7 +2,7 @@
  * Estructura principal: encabezado, contenido según la ruta y navegación inferior.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { ChefHat, Home, ListChecks, PlaySquare, Plus, Settings as SettingsIcon, ShoppingCart } from 'lucide-react';
+import { CalendarClock, ChefHat, Home, ListChecks, PlaySquare, Plus, Settings as SettingsIcon, ShoppingCart } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { deleteLegacyDemoDb, getDb } from '@/db/db';
 import { updateSettings } from '@/db/repo';
@@ -22,6 +22,7 @@ import { RecipesScreen } from '@/features/recipes/RecipesScreen';
 import { RecipeDetailScreen } from '@/features/recipes/RecipeDetailScreen';
 import { GoalsScreen } from '@/features/goals/GoalsScreen';
 import { ShoppingScreen } from '@/features/shopping/ShoppingScreen';
+import { RoutineScreen } from '@/features/routine/RoutineScreen';
 import { SettingsScreen } from '@/features/settings/SettingsScreen';
 import { Welcome } from '@/features/home/Welcome';
 
@@ -30,6 +31,7 @@ export const APP_NAME = 'Vitalia';
 /** `pro`: sólo en Vitalia Pro. */
 const TABS = [
   { path: '/inicio', label: 'Inicio', icon: Home },
+  { path: '/rutina', label: 'Rutina', icon: CalendarClock, pro: true },
   { path: '/videos', label: 'Videos', icon: PlaySquare, pro: true },
   { path: '/recetas', label: 'Recetas', icon: ChefHat },
   { path: '/metas', label: 'Metas', icon: ListChecks, pro: true },
@@ -93,6 +95,9 @@ function Shell() {
       break;
     case 'metas':
       screen = pro ? <GoalsScreen /> : <HomeScreen />;
+      break;
+    case 'rutina':
+      screen = pro ? <RoutineScreen /> : <HomeScreen />;
       break;
     case 'compras':
       screen = <ShoppingScreen />;

@@ -5,7 +5,7 @@
  * app era un diario digestivo. La versión 4 borra las tablas del diario.
  */
 import Dexie, { type Table } from 'dexie';
-import type { Goal, SettingRow, ShoppingItem, Video } from '@/domain/types';
+import type { Goal, Routine, SettingRow, ShoppingItem, Video } from '@/domain/types';
 
 export const DB_NAME = 'digesta';
 
@@ -14,6 +14,7 @@ export class VitaliaDB extends Dexie {
   goals!: Table<Goal, string>;
   shopping!: Table<ShoppingItem, string>;
   settings!: Table<SettingRow, string>;
+  routines!: Table<Routine, string>;
 
   constructor(name: string) {
     super(name);
@@ -45,11 +46,13 @@ export class VitaliaDB extends Dexie {
       videos: 'id, createdAt, topic, youtubeId',
       shopping: 'id, createdAt, done',
     });
+    // v5: mi rutina (horario, meriendas, notas y plan).
+    this.version(5).stores({ routines: 'id' });
   }
 }
 
 /** Tablas de Vitalia, en el orden usado por respaldos y borrado. */
-export const TABLE_NAMES = ['videos', 'goals', 'shopping', 'settings'] as const;
+export const TABLE_NAMES = ['videos', 'goals', 'shopping', 'routines', 'settings'] as const;
 
 let current: VitaliaDB | null = null;
 

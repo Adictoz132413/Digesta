@@ -12,7 +12,13 @@ Aplicación web personal, instalable en Android (PWA), para guardar los videos d
 ## Versiones
 
 - **Vitalia** (la normal): sólo recetas. Inicio, Recetas y Compras.
-- **Vitalia Pro**: además, resumen de videos de salud, metas y biblioteca por temas. Quien ya usaba la app queda en Pro solo; en un teléfono nuevo se activa con un código en **Ajustes**. Es un interruptor local (`src/lib/edition.ts`), no una protección.
+- **Vitalia Pro**: además, mi rutina, resumen de videos de salud, metas y biblioteca por temas. Quien ya usaba la app queda en Pro solo; en un teléfono nuevo se activa con un código en **Ajustes**. Es un interruptor local (`src/lib/edition.ts`), no una protección.
+
+Por ahora la separación está apagada (`EDITIONS_ON = false`): todos ven todo mientras se ensaya la app.
+
+## Mi rutina
+
+Pestaña **Rutina**: se sube el PDF o se pega el texto de una rutina personal y Claude la ordena en horario del día (para marcar, con lo que toca ahora arriba), meriendas con calorías y proteína (la elegida se manda a Compras), notas cortas y un plan con fechas y una lista para marcar. Se guarda sólo en el teléfono y va en la copia de seguridad.
 
 ## Cómo se usa
 

@@ -76,6 +76,38 @@ export const shoppingSchema = z.object({
   updatedAt: ms,
 });
 
+const hhmm = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+  .optional();
+const noteSchema = z.object({ id, title: z.string().trim().max(300), text: z.string().trim().max(5000) });
+
+export const routineSchema = z.object({
+  id: z.literal('mi-rutina'),
+  title: z.string().trim().min(1).max(300),
+  intro: optText(2000),
+  scheduleTitle: optText(200),
+  steps: z.array(z.object({ id, start: hhmm, end: hhmm, label: z.string().trim().max(80), text: z.string().trim().min(1).max(2000) })).max(60),
+  mealsTitle: optText(200),
+  mealsIntro: optText(2000),
+  meals: z
+    .array(z.object({ id, name: z.string().trim().min(1).max(300), kcal: z.number().nonnegative().max(10000).optional(), protein: z.number().nonnegative().max(1000).optional(), ingredients: z.array(ingredientSchema).max(40) }))
+    .max(40),
+  chosenMealId: id.optional(),
+  mealsFootnote: optText(1000),
+  notes: z.array(noteSchema).max(30),
+  planTitle: optText(200),
+  planIntro: optText(2000),
+  dates: z.array(z.object({ id, date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), text: z.string().trim().min(1).max(1000) })).max(100),
+  planNote: noteSchema.optional(),
+  checklistTitle: optText(200),
+  checklist: z.array(z.object({ id, text: z.string().trim().min(1).max(1000), done: z.boolean() })).max(60),
+  doneDay: z.string().max(10).optional(),
+  doneSteps: z.array(id).max(60),
+  createdAt: ms,
+  updatedAt: ms,
+});
+
 export const settingsSchema = z.object({
   theme: z.enum(['sistema', 'claro', 'oscuro']),
   welcomed: z.boolean(),
@@ -92,6 +124,7 @@ export const backupSchema = z.object({
     videos: z.array(videoSchema),
     goals: z.array(goalSchema),
     shopping: z.array(shoppingSchema),
+    routines: z.array(routineSchema).optional(),
     settings: settingsSchema.partial().optional(),
   }),
 });

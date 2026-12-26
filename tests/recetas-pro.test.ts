@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { openDbForTests } from '@/db/db';
 import { addVideo, coverOf, findVideoByUrl, playerFor, updateVideo } from '@/db/videos';
@@ -7,7 +7,7 @@ import { wipeAll } from '@/db/repo';
 import { userMessage } from '@/ai/client';
 import { DEFAULT_AI_PREFS, readAiPrefs } from '@/ai/ai';
 import { fetchDetails } from '@/lib/details';
-import { activatePro, getEdition, initEdition, setEdition } from '@/lib/edition';
+import { activatePro, getEdition, initEdition, setEdition, setEditionsOnForTests } from '@/lib/edition';
 
 const prefs = { apiKey: 'sd_1234567890abcdef' };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -92,6 +92,9 @@ describe('mismo video con otro enlace', () => {
 });
 
 describe('versión de recetas y versión Pro', () => {
+  beforeAll(() => setEditionsOnForTests(true));
+  afterAll(() => setEditionsOnForTests(false));
+
   it('un teléfono nuevo empieza en recetas y se queda ahí aunque guarde videos', async () => {
     expect(await initEdition()).toBe('recetas');
     await addVideo({ url: TIKTOK, title: 'Changua', topic: 'Recetas' });
@@ -115,6 +118,14 @@ describe('versión de recetas y versión Pro', () => {
     expect(await activatePro('', hash)).toBe(false);
     expect(getEdition()).toBe('recetas');
     expect(await activatePro(' vitalia-abcd ', hash)).toBe(true);
+    expect(getEdition()).toBe('pro');
+  });
+});
+
+describe('por ahora sin separar versiones', () => {
+  it('un teléfono nuevo ve todo', async () => {
+    expect(await initEdition()).toBe('pro');
+    setEdition('recetas');
     expect(getEdition()).toBe('pro');
   });
 });

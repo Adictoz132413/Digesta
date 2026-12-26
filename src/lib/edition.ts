@@ -14,6 +14,17 @@ import { getDb } from '@/db/db';
 
 export type Edition = 'recetas' | 'pro';
 
+/**
+ * false: por ahora todos ven todo (la persona ensaya la app para ella).
+ * Cambiar a true para volver a separar la version de recetas y la Pro.
+ */
+export const EDITIONS_ON = false;
+let editionsOn = EDITIONS_ON;
+/** Solo para pruebas. */
+export function setEditionsOnForTests(v: boolean) {
+  editionsOn = v;
+}
+
 const KEY = 'vitalia:version';
 const CHANGED = 'vitalia:version-cambio';
 /** SHA-256 del código de activación (sin guiones ni espacios, en mayúsculas). */
@@ -28,7 +39,7 @@ const stored = (): Edition | undefined => {
   }
 };
 
-export const getEdition = (): Edition => stored() ?? 'recetas';
+export const getEdition = (): Edition => (editionsOn ? (stored() ?? 'recetas') : 'pro');
 export const isPro = () => getEdition() === 'pro';
 
 export function setEdition(e: Edition) {
@@ -42,6 +53,7 @@ export function setEdition(e: Edition) {
 
 /** Al abrir por primera vez esta versión: Pro si el teléfono ya tenía Vitalia (o DIGESTA). */
 export async function initEdition(): Promise<Edition> {
+  if (!editionsOn) return 'pro';
   const now = stored();
   if (now) return now;
   let used = false;

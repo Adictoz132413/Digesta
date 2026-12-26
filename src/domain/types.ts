@@ -120,3 +120,73 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'sistema',
   welcomed: false,
 };
+
+// ───────── Mi rutina ─────────
+
+/** Un paso del horario del día. */
+export interface RoutineStep {
+  id: ID;
+  /** Hora de inicio "14:30" (24 h), si la tiene. */
+  start?: string;
+  /** Hora de fin "15:00", si es un rango. */
+  end?: string;
+  /** La hora como la escribió la persona: "2:30 p. m.". */
+  label: string;
+  text: string;
+}
+
+/** Una opción de comida (merienda) con sus valores aproximados. */
+export interface RoutineMeal {
+  id: ID;
+  name: string;
+  kcal?: number;
+  /** Gramos de proteína. */
+  protein?: number;
+  ingredients: Ingredient[];
+}
+
+export interface RoutineNote {
+  id: ID;
+  title: string;
+  text: string;
+}
+
+/** Un día marcado en el plan (p. ej. los domingos del mes). */
+export interface RoutineDate {
+  id: ID;
+  /** YYYY-MM-DD */
+  date: string;
+  text: string;
+}
+
+export interface RoutineCheck {
+  id: ID;
+  text: string;
+  done: boolean;
+}
+
+/** La rutina personal (una sola, se reemplaza al cargar otra). */
+export interface Routine {
+  id: 'mi-rutina';
+  title: string;
+  intro?: string;
+  scheduleTitle?: string;
+  steps: RoutineStep[];
+  mealsTitle?: string;
+  mealsIntro?: string;
+  meals: RoutineMeal[];
+  chosenMealId?: ID;
+  mealsFootnote?: string;
+  notes: RoutineNote[];
+  planTitle?: string;
+  planIntro?: string;
+  dates: RoutineDate[];
+  planNote?: RoutineNote;
+  checklistTitle?: string;
+  checklist: RoutineCheck[];
+  /** Día (YYYY-MM-DD) de los pasos marcados en doneSteps. */
+  doneDay?: string;
+  doneSteps: ID[];
+  createdAt: number;
+  updatedAt: number;
+}

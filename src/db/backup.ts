@@ -1,11 +1,11 @@
 /**
  * Copia de seguridad en JSON: videos (con recetas y notas), metas, lista de
- * compras y ajustes. La clave de la IA no se incluye.
+ * compras, mi rutina y ajustes. La clave de la IA no se incluye.
  */
 import { getDb } from './db';
 import { getSettings } from './repo';
 import { BACKUP_FORMAT, BACKUP_VERSION, backupSchema, firstIssue, goalSchema, legacyBackupSchema, type BackupFile } from './schemas';
-import { DEFAULT_SETTINGS, type Goal, type Settings } from '@/domain/types';
+import { DEFAULT_SETTINGS, type Goal, type Routine, type Settings } from '@/domain/types';
 
 export class ImportError extends Error {
   constructor(message: string) {
@@ -16,8 +16,8 @@ export class ImportError extends Error {
 
 export async function buildBackup(): Promise<BackupFile> {
   const db = getDb();
-  const [videos, goals, shopping, settings] = await Promise.all([db.videos.toArray(), db.goals.toArray(), db.shopping.toArray(), getSettings()]);
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data: { videos, goals, shopping, settings } };
+  const [videos, goals, shopping, routines, settings] = await Promise.all([db.videos.toArray(), db.goals.toArray(), db.shopping.toArray(), db.routines.toArray(), getSettings()]);
+  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data: { videos, goals, shopping, routines, settings } };
 }
 
 export async function exportBackupJson(): Promise<string> {
@@ -60,6 +60,7 @@ export async function importBackup(text: string, mode: 'replace' | 'merge'): Pro
       await db.videos.bulkPut(b.data.videos);
       await db.goals.bulkPut(b.data.goals);
       await db.shopping.bulkPut(b.data.shopping);
+      await db.routines.bulkPut((b.data.routines ?? []) as Routine[]);
       await db.settings.put({ key: 'settings', value: { ...DEFAULT_SETTINGS, ...(b.data.settings ?? {}) } as Settings });
     } else {
       const mergeNewer = async <T extends { id: string; updatedAt: number }>(table: { get(k: string): Promise<T | undefined>; put(v: T): Promise<unknown> }, rows: T[]) => {
@@ -71,6 +72,7 @@ export async function importBackup(text: string, mode: 'replace' | 'merge'): Pro
       await mergeNewer(db.videos, b.data.videos);
       await mergeNewer(db.goals, b.data.goals);
       await mergeNewer(db.shopping, b.data.shopping);
+      await mergeNewer(db.routines, (b.data.routines ?? []) as Routine[]);
     }
   });
   return { videos: b.data.videos.length, goals: b.data.goals.length, shopping: b.data.shopping.length };

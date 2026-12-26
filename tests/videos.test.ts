@@ -161,7 +161,7 @@ describe('actualización desde DIGESTA', () => {
 
     const db = openDbForTests(name);
     await db.open();
-    expect(db.tables.map((t) => t.name).sort()).toEqual(['goals', 'settings', 'shopping', 'videos']);
+    expect(db.tables.map((t) => t.name).sort()).toEqual(['goals', 'routines', 'settings', 'shopping', 'videos']);
     expect((await db.goals.get('g1'))?.done).toBe(true);
     const { getSettings } = await import('@/db/repo');
     expect(await getSettings()).toEqual({ theme: 'oscuro', welcomed: false });
