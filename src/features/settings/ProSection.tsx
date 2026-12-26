@@ -1,7 +1,6 @@
 /** Vitalia Pro: qué trae y activación con código. */
 import { Crown } from 'lucide-react';
 import { useState } from 'react';
-import { seedStarterContent } from '@/db/seed';
 import { activatePro, usePro } from '@/lib/edition';
 import { Button, Card, SectionTitle, errorMessage, inputClass, useToast } from '@/components/ui';
 
@@ -20,7 +19,6 @@ export function ProSection() {
         setError('Ese código no es válido. Revísalo.');
         return;
       }
-      await seedStarterContent().catch(() => undefined);
       setCode('');
       toast('Vitalia Pro activada');
     } catch (e) {

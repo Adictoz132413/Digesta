@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getDb, openDbForTests } from '@/db/db';
-import { addGoals, addPreset, deleteSource, seedPresetsOnce, listGoals, PINEALON_CAUTION, renameSource, seedGoalsOnce, toggleGoal, updateGoal } from '@/db/goals';
+import { addGoals, addPreset, deleteAllGoals, deleteSource, seedPresetsOnce, listGoals, PINEALON_CAUTION, renameSource, seedGoalsOnce, toggleGoal, updateGoal } from '@/db/goals';
 import { exportBackupJson, importBackup } from '@/db/backup';
 import { ValidationError, wipeAll } from '@/db/repo';
 
@@ -186,5 +186,15 @@ describe('sólo lo que dicen los videos', () => {
     expect(all.find((g) => g.text === ferm)!.detail).not.toMatch(/Stanford|Porción/);
     const allDetails = GOAL_PRESETS.flatMap((p) => p.items.map((i) => i.detail ?? '')).join(' ');
     expect(allDetails).not.toMatch(/DT66|Stanford|Porción|DIGESTA|sección de ayuno/);
+  });
+});
+
+describe('borrar todas', () => {
+  it('deja la lista vacia y no toca los videos', async () => {
+    await addGoals([{ source: 'Video', text: 'Caminar' }, { source: 'Video', text: 'Dormir' }]);
+    await getDb().videos.put({ id: 'v1', url: 'https://youtu.be/abcdefghijk', title: 'V', topic: 'Otros', keyPoints: [], favorite: false, createdAt: 1, updatedAt: 1 });
+    expect(await deleteAllGoals()).toBe(2);
+    expect(await listGoals()).toEqual([]);
+    expect(await getDb().videos.count()).toBe(1);
   });
 });

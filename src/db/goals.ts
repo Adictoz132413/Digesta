@@ -119,6 +119,14 @@ export async function renameSource(from: string, to: string, url?: string) {
   await db.goals.bulkPut(rows.map((g) => validate({ ...g, source: to.trim() || 'Mis metas', sourceUrl: clean(url), updatedAt: now })));
 }
 
+/** Borra todas las metas. Devuelve cuantas borro. */
+export async function deleteAllGoals(): Promise<number> {
+  const db = getDb();
+  const n = await db.goals.count();
+  await db.goals.clear();
+  return n;
+}
+
 export async function deleteSource(source: string) {
   await getDb().goals.where('source').equals(source).delete();
 }

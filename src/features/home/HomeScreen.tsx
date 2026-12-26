@@ -1,13 +1,12 @@
-/** Inicio: agregar un video, metas pendientes, últimos videos, recetas y compras. */
+/** Inicio: agregar un video, compras pendientes, recetas y últimos videos. */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ChefHat, ChevronRight, ListChecks, PlaySquare, ShoppingCart } from 'lucide-react';
 import { getDb } from '@/db/db';
-import { listGoals, toggleGoal } from '@/db/goals';
+import { listGoals } from '@/db/goals';
 import { listVideos } from '@/db/videos';
 import { usePro } from '@/lib/edition';
 import { navigate } from '@/lib/router';
-import { Button, Card, SectionTitle, cx, errorMessage, useToast } from '@/components/ui';
-import { GoalRow } from '@/features/goals/GoalsScreen';
+import { Button, Card, SectionTitle } from '@/components/ui';
 import { VideoCard, VideoThumb, goalCountsByUrl } from '@/features/videos/common';
 
 function greeting(d = new Date()) {
@@ -16,14 +15,11 @@ function greeting(d = new Date()) {
 }
 
 export function HomeScreen() {
-  const toast = useToast();
   const pro = usePro();
   const goals = useLiveQuery(() => listGoals(), [], []);
   const videos = useLiveQuery(() => listVideos(), [], []);
   const pendingShopping = useLiveQuery(() => getDb().shopping.filter((s) => !s.done).count(), [], 0);
 
-  const done = goals.filter((g) => g.done).length;
-  const next = goals.filter((g) => !g.done).slice(0, 3);
   const recipes = videos.filter((v) => v.recipe).slice(0, pro ? 4 : 8);
   const counts = goalCountsByUrl(goals);
 
@@ -42,35 +38,6 @@ export function HomeScreen() {
         </span>
         <ChevronRight size={22} />
       </button>
-
-      {pro && goals.length > 0 && (
-        <>
-          <SectionTitle action={<a href="#/metas" className="text-sm font-semibold text-primary">Ver todas</a>}>Mis metas</SectionTitle>
-          <Card>
-            <div className="flex items-baseline justify-between">
-              <p className="font-bold">
-                {done} de {goals.length} cumplidas
-              </p>
-              <span className="text-sm font-semibold text-primary">{Math.round((done / goals.length) * 100)}%</span>
-            </div>
-            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-surface-3">
-              <div className={cx('h-full rounded-full', done === goals.length ? 'bg-good' : 'bg-primary')} style={{ width: `${(done / goals.length) * 100}%` }} />
-            </div>
-          </Card>
-          {next.length > 0 ? (
-            <>
-              <p className="mb-2 mt-3 px-1 text-xs font-bold uppercase tracking-wider text-muted">Siguen</p>
-              <ul className="space-y-2">
-                {next.map((g) => (
-                  <GoalRow key={g.id} goal={g} onToggle={() => void toggleGoal(g).catch((e) => toast(errorMessage(e), { tone: 'error' }))} onEdit={() => navigate('/metas')} />
-                ))}
-              </ul>
-            </>
-          ) : (
-            <p className="mt-3 text-center font-semibold text-good">¡Cumpliste todas tus metas!</p>
-          )}
-        </>
-      )}
 
       {pendingShopping > 0 && (
         <a href="#/compras" className="mt-4 flex items-center gap-3 rounded-3xl border border-border bg-surface p-4 shadow-card">
@@ -112,7 +79,7 @@ export function HomeScreen() {
           </ul>
         </>
       ) : (
-        (pro ? goals.length === 0 : recipes.length === 0) && (
+        (pro || recipes.length === 0) && (
           <Card className="mt-6 text-center">
             {pro ? <ListChecks size={28} className="mx-auto text-muted" /> : <ChefHat size={28} className="mx-auto text-muted" />}
             <p className="mt-2 font-semibold">{pro ? 'Empieza con tu primer video' : 'Empieza con tu primera receta'}</p>

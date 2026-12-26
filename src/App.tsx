@@ -6,7 +6,6 @@ import { CalendarClock, ChefHat, Home, ListChecks, PlaySquare, Plus, Settings as
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { deleteLegacyDemoDb, getDb } from '@/db/db';
 import { updateSettings } from '@/db/repo';
-import { seedStarterContent } from '@/db/seed';
 import { initEdition, usePro } from '@/lib/edition';
 import { navigate, useRoute } from '@/lib/router';
 import { useSettings } from '@/lib/hooks';
@@ -71,7 +70,7 @@ function Shell() {
         if (shared) navigate(`/agregar?url=${encodeURIComponent(shared)}`, { replace: true });
         await getDb().open();
         deleteLegacyDemoDb();
-        if ((await initEdition()) === 'pro') await seedStarterContent().catch(() => undefined);
+        await initEdition();
         // Pedir almacenamiento persistente para que el navegador no borre los datos por falta de espacio.
         if (navigator.storage?.persist && !(await navigator.storage.persisted?.())) void navigator.storage.persist();
       } finally {

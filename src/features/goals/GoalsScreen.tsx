@@ -6,10 +6,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AlertTriangle, Check, ListChecks, Pencil, PlaySquare, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { addGoals, addPreset, deleteGoal, deleteSource, listGoals, renameSource, toggleGoal, updateGoal, type GoalInput } from '@/db/goals';
+import { addGoals, deleteAllGoals, deleteGoal, deleteSource, listGoals, renameSource, toggleGoal, updateGoal, type GoalInput } from '@/db/goals';
 import { dayKey, formatShortDate } from '@/domain/dates';
 import { GOAL_CATEGORIES, type Goal, type GoalCategory } from '@/domain/types';
-import { GOAL_PRESETS } from '@/domain/goalPresets';
 import { getDb } from '@/db/db';
 import { navigate } from '@/lib/router';
 import { Button, Card, EmptyState, Segmented, Field, IconButton, Sheet, TextArea, cx, errorMessage, inputClass, useConfirm, useToast } from '@/components/ui';
@@ -43,6 +42,7 @@ export function GoalsScreen() {
   const videos = useLiveQuery(() => getDb().videos.toArray(), [], []);
   const videoIdByUrl = new Map(videos.map((v) => [v.url, v.id]));
   const toast = useToast();
+  const confirm = useConfirm();
   const [editing, setEditing] = useState<Goal | 'new' | undefined>();
   const [editSource, setEditSource] = useState<{ name: string; url?: string }>();
   const [hideDone, setHideDone] = useState(false);
@@ -61,7 +61,22 @@ export function GoalsScreen() {
   const groups = [...new Set(goals.map((g) => g.source))].map((source) => ({ source, url: goals.find((g) => g.source === source && g.sourceUrl)?.sourceUrl, items: goals.filter((g) => g.source === source) }));
   const sources = groups.map((g) => g.source);
   const topics = GOAL_CATEGORIES.map((c) => ({ category: c, items: goals.filter((g) => (g.category ?? 'Otros hábitos') === c) })).filter((t) => t.items.length);
-  const presets = GOAL_PRESETS.filter((p) => !goals.some((g) => g.source === p.source || g.sourceUrl === p.sourceUrl));
+
+  const removeAll = async () => {
+    const ok = await confirm({
+      title: 'Borrar todas las metas',
+      message: `Se borran las ${goals.length} metas de este teléfono. No se puede deshacer (salvo que tengas una copia de seguridad). Los videos y las recetas no se tocan.`,
+      confirmLabel: 'Borrar todas',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const n = await deleteAllGoals();
+      toast(`Borré ${n} ${n === 1 ? 'meta' : 'metas'}`);
+    } catch (e) {
+      toast(errorMessage(e), { tone: 'error' });
+    }
+  };
 
   const toggle = async (g: Goal) => {
     try {
@@ -88,11 +103,18 @@ export function GoalsScreen() {
           <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuemin={0} aria-valuemax={goals.length} aria-valuenow={done} aria-label="Metas cumplidas">
             <div className={cx('h-full rounded-full transition-all', done === goals.length ? 'bg-good' : 'bg-primary')} style={{ width: `${(done / goals.length) * 100}%` }} />
           </div>
-          {done > 0 && (
-            <button type="button" className="mt-2 text-xs font-semibold text-muted underline" onClick={() => setHideDone(!hideDone)}>
-              {hideDone ? 'Mostrar las cumplidas' : 'Ocultar las cumplidas'}
+          <div className="mt-2 flex items-center justify-between gap-3">
+            {done > 0 ? (
+              <button type="button" className="text-xs font-semibold text-muted underline" onClick={() => setHideDone(!hideDone)}>
+                {hideDone ? 'Mostrar las cumplidas' : 'Ocultar las cumplidas'}
+              </button>
+            ) : (
+              <span />
+            )}
+            <button type="button" className="inline-flex items-center gap-1 text-xs font-semibold text-bad underline" onClick={() => void removeAll()}>
+              <Trash2 size={13} /> Borrar todas
             </button>
-          )}
+          </div>
         </Card>
       )}
 
@@ -105,29 +127,6 @@ export function GoalsScreen() {
         </Button>
       </div>
 
-      {presets.map((p) => (
-        <Card key={p.source} className="mt-4 border-primary/40">
-          <p className="text-xs font-bold uppercase tracking-wider text-primary">Lista lista para agregar</p>
-          <p className="mt-1 font-bold">{p.source}</p>
-          <p className="mt-0.5 text-sm text-muted">
-            {p.items.length} metas sacadas del {p.basis.charAt(0).toLowerCase() + p.basis.slice(1)}
-          </p>
-          <Button
-            className="mt-3"
-            block
-            onClick={async () => {
-              try {
-                await addPreset(p.source, p.sourceUrl, p.items);
-                toast(`Agregué ${p.items.length} metas`);
-              } catch (e) {
-                toast(errorMessage(e), { tone: 'error' });
-              }
-            }}
-          >
-            <Plus size={17} /> Agregar {p.items.length} metas
-          </Button>
-        </Card>
-      ))}
 
       {goals.length === 0 && (
         <div className="mt-6">
