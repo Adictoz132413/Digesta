@@ -108,6 +108,33 @@ export const routineSchema = z.object({
   updatedAt: ms,
 });
 
+/** La fecha existe en el calendario (no vale el 31 de febrero). */
+function realDay(v: string): boolean {
+  const [y, m, d] = v.split('-').map(Number);
+  const t = new Date(y, m - 1, d);
+  return t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d;
+}
+
+export const appointmentSchema = z
+  .object({
+    id,
+    specialty: z.string().trim().min(1, 'Escribe con quién o para qué es la cita').max(200),
+    doctor: optText(200),
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha no es válida')
+      .refine(realDay, 'Esa fecha no existe')
+      .optional(),
+    time: hhmm,
+    place: optText(300),
+    notes: optText(5000),
+    done: z.boolean(),
+    doneAt: ms.optional(),
+    createdAt: ms,
+    updatedAt: ms,
+  })
+  .refine((a) => !a.time || !!a.date, { message: 'Para poner la hora, primero pon la fecha', path: ['time'] });
+
 export const settingsSchema = z.object({
   theme: z.enum(['sistema', 'claro', 'oscuro']),
   welcomed: z.boolean(),
@@ -125,6 +152,7 @@ export const backupSchema = z.object({
     goals: z.array(goalSchema),
     shopping: z.array(shoppingSchema),
     routines: z.array(routineSchema).optional(),
+    appointments: z.array(appointmentSchema).optional(),
     settings: settingsSchema.partial().optional(),
   }),
 });

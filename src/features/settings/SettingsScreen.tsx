@@ -134,7 +134,7 @@ function BackupSection() {
     setBusy(true);
     try {
       const s = await importBackup(pending.text, mode);
-      toast(`Importado: ${s.videos} videos, ${s.goals} metas, ${s.shopping} cosas por comprar`);
+      toast(`Importado: ${s.videos} videos, ${s.goals} metas, ${s.shopping} cosas por comprar${s.appointments ? `, ${s.appointments} ${s.appointments === 1 ? 'cita' : 'citas'}` : ''}`);
       setPending(undefined);
     } catch (e) {
       setError(errorMessage(e));
@@ -148,7 +148,7 @@ function BackupSection() {
     <>
       <SectionTitle>Copia de seguridad</SectionTitle>
       <Card>
-        <p className="mb-3 text-sm text-muted">Guarda tus videos, recetas, notas, metas y lista de compras en un archivo. Guárdalo en un lugar seguro. Las claves de la IA y de Supadata no se incluyen.</p>
+        <p className="mb-3 text-sm text-muted">Guarda tus videos, recetas, notas, metas, citas médicas y lista de compras en un archivo. Guárdalo en un lugar seguro. Las claves de la IA y de Supadata no se incluyen.</p>
         <div className="grid grid-cols-2 gap-2">
           <Button onClick={exportJson} disabled={busy}>
             <Download size={18} /> Exportar
@@ -169,6 +169,7 @@ function BackupSection() {
             <p className="text-muted">Creada el {formatDateTime(Date.parse(pending.parsed.exportedAt) || 0)}</p>
             <p className="mt-1">
               {d.videos.length} videos · {d.goals.length} metas · {d.shopping.length} cosas por comprar
+              {d.appointments?.length ? ` · ${d.appointments.length} ${d.appointments.length === 1 ? 'cita' : 'citas'}` : ''}
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <Button size="sm" variant="secondary" onClick={() => run('merge')} disabled={busy}>
@@ -197,7 +198,7 @@ function PrivacySection() {
         <div className="flex gap-3">
           <Lock className="mt-0.5 shrink-0 text-good" size={22} />
           <ul className="list-disc space-y-1 pl-4 text-sm leading-relaxed text-muted">
-            <li>Tus videos, metas, recetas y notas se guardan sólo en este teléfono. No hay cuentas, publicidad ni rastreadores.</li>
+            <li>Tus videos, metas, recetas, notas y citas médicas se guardan sólo en este teléfono. No hay cuentas, publicidad ni rastreadores.</li>
             <li>Para mostrar el título y la miniatura de un video, la app consulta a YouTube; el reproductor usa el modo de privacidad mejorada de YouTube.</li>
             <li>Los videos de TikTok e Instagram se ven dentro de la app con el reproductor de cada una: sólo se carga cuando lo tocas, y ahí aplican sus propias reglas de privacidad.</li>
             <li>Si usas la IA, el texto del video (lo que dice y su descripción) se envía a Anthropic (Claude) con tu clave.</li>
@@ -221,7 +222,7 @@ function DangerSection() {
       title: 'Borrar todo',
       message: (
         <>
-          Se eliminarán de forma permanente tus videos, recetas, notas, metas y lista de compras de este teléfono. <strong>No se puede deshacer.</strong> Considera exportar una copia de seguridad antes.
+          Se eliminarán de forma permanente tus videos, recetas, notas, metas, citas médicas y lista de compras de este teléfono. <strong>No se puede deshacer.</strong> Considera exportar una copia de seguridad antes.
         </>
       ),
       confirmLabel: 'Borrar todo',

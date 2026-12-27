@@ -1,4 +1,4 @@
-/** Inicio: agregar un video, compras pendientes, recetas y últimos videos. */
+/** Inicio: agregar un video, la próxima cita médica, compras pendientes, recetas y últimos videos. */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ChefHat, ChevronRight, ListChecks, PlaySquare, ShoppingCart } from 'lucide-react';
 import { getDb } from '@/db/db';
@@ -7,6 +7,7 @@ import { listVideos } from '@/db/videos';
 import { usePro } from '@/lib/edition';
 import { navigate } from '@/lib/router';
 import { Button, Card, SectionTitle } from '@/components/ui';
+import { AppointmentsCard } from '@/features/appointments/AppointmentsCard';
 import { VideoCard, VideoThumb, goalCountsByUrl } from '@/features/videos/common';
 
 function greeting(d = new Date()) {
@@ -38,6 +39,8 @@ export function HomeScreen() {
         </span>
         <ChevronRight size={22} />
       </button>
+
+      {pro && <AppointmentsCard />}
 
       {pendingShopping > 0 && (
         <a href="#/compras" className="mt-4 flex items-center gap-3 rounded-3xl border border-border bg-surface p-4 shadow-card">

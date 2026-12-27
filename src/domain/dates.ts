@@ -48,6 +48,7 @@ const shortDateFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 's
 const shortDateYearFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 const monthFmt = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' });
 const weekdayShortFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' });
+const weekdayLongFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long' });
 
 /** "2:30 p. m." */
 export function formatTime(t: number): string {
@@ -78,6 +79,11 @@ export function formatMonth(year: number, month0: number): string {
 
 export function weekdayShort(key: string): string {
   return weekdayShortFmt.format(dayStart(key) + 12 * HOUR).replace(/\./g, '');
+}
+
+/** "viernes" */
+export function weekdayLong(key: string): string {
+  return weekdayLongFmt.format(dayStart(key) + 12 * HOUR);
 }
 
 /** Encabezado relativo: "Hoy", "Ayer" o fecha larga. */

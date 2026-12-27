@@ -2,8 +2,9 @@
  * Estructura principal: encabezado, contenido según la ruta y navegación inferior.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { CalendarClock, ChefHat, Home, ListChecks, PlaySquare, Plus, Settings as SettingsIcon, ShoppingCart } from 'lucide-react';
+import { CalendarClock, ChefHat, Home, ListChecks, PlaySquare, Plus, Settings as SettingsIcon, ShoppingCart, Stethoscope } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { seedAppointmentsOnce } from '@/db/appointments';
 import { deleteLegacyDemoDb, getDb } from '@/db/db';
 import { updateSettings } from '@/db/repo';
 import { initEdition, usePro } from '@/lib/edition';
@@ -22,6 +23,7 @@ import { RecipeDetailScreen } from '@/features/recipes/RecipeDetailScreen';
 import { GoalsScreen } from '@/features/goals/GoalsScreen';
 import { ShoppingScreen } from '@/features/shopping/ShoppingScreen';
 import { RoutineScreen } from '@/features/routine/RoutineScreen';
+import { AppointmentsScreen } from '@/features/appointments/AppointmentsScreen';
 import { SettingsScreen } from '@/features/settings/SettingsScreen';
 import { Welcome } from '@/features/home/Welcome';
 
@@ -31,6 +33,7 @@ export const APP_NAME = 'Vitalia';
 const TABS = [
   { path: '/inicio', label: 'Inicio', icon: Home },
   { path: '/rutina', label: 'Rutina', icon: CalendarClock, pro: true },
+  { path: '/citas', label: 'Citas', icon: Stethoscope, pro: true },
   { path: '/videos', label: 'Videos', icon: PlaySquare, pro: true },
   { path: '/recetas', label: 'Recetas', icon: ChefHat },
   { path: '/metas', label: 'Metas', icon: ListChecks, pro: true },
@@ -71,6 +74,8 @@ function Shell() {
         await getDb().open();
         deleteLegacyDemoDb();
         await initEdition();
+        // La primera cita (una sola vez); si falla, la app abre igual.
+        await seedAppointmentsOnce().catch(() => undefined);
         // Pedir almacenamiento persistente para que el navegador no borre los datos por falta de espacio.
         if (navigator.storage?.persist && !(await navigator.storage.persisted?.())) void navigator.storage.persist();
       } finally {
@@ -97,6 +102,9 @@ function Shell() {
       break;
     case 'rutina':
       screen = pro ? <RoutineScreen /> : <HomeScreen />;
+      break;
+    case 'citas':
+      screen = pro ? <AppointmentsScreen /> : <HomeScreen />;
       break;
     case 'compras':
       screen = <ShoppingScreen />;
@@ -167,13 +175,13 @@ function BottomNav({ tabs, active }: { tabs: typeof TABS; active: string }) {
           const sel = `/${active}` === t.path;
           const Icon = t.icon;
           return (
-            <li key={t.path} className="flex-1">
+            <li key={t.path} className="min-w-0 flex-1">
               <a
                 href={`#${t.path}`}
                 aria-current={sel ? 'page' : undefined}
-                className={cx('flex min-h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition', sel ? 'text-primary' : 'text-muted hover:text-text')}
+                className={cx('flex min-h-16 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition min-[360px]:text-[11px]', sel ? 'text-primary' : 'text-muted hover:text-text')}
               >
-                <span className={cx('flex h-8 w-14 items-center justify-center rounded-full transition', sel && 'bg-primary-soft')}>
+                <span className={cx('flex h-8 w-full max-w-14 items-center justify-center rounded-full transition', sel && 'bg-primary-soft')}>
                   <Icon size={21} strokeWidth={sel ? 2.4 : 2} />
                 </span>
                 {t.label}

@@ -1,7 +1,7 @@
 /**
  * Modelo de datos de Vitalia: videos guardados (con su resumen y, si son de
- * cocina, su receta), metas para cumplir y lista de compras.
- * Todo se guarda sólo en el teléfono.
+ * cocina, su receta), metas para cumplir, lista de compras, mi rutina y
+ * citas médicas. Todo se guarda sólo en el teléfono.
  */
 
 export type ID = string;
@@ -187,6 +187,30 @@ export interface Routine {
   /** Día (YYYY-MM-DD) de los pasos marcados en doneSteps. */
   doneDay?: string;
   doneSteps: ID[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+// ───────── Citas médicas ─────────
+
+/** Una cita médica: con quién o para qué, cuándo y dónde. */
+export interface Appointment {
+  id: ID;
+  /** Con quién o para qué es: "Neumólogo", "Odontología", "Exámenes de sangre". */
+  specialty: string;
+  /** Nombre del médico, si se sabe. */
+  doctor?: string;
+  /** Día de la cita (YYYY-MM-DD). Sin fecha: está por agendar. */
+  date?: string;
+  /** Hora "14:30" (24 h). Sólo si tiene fecha. */
+  time?: string;
+  /** Clínica, consultorio o dirección. */
+  place?: string;
+  /** Qué llevar, qué preguntar, número de autorización… */
+  notes?: string;
+  /** La persona ya fue. */
+  done: boolean;
+  doneAt?: number;
   createdAt: number;
   updatedAt: number;
 }

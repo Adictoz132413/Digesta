@@ -100,7 +100,7 @@ describe('copia de seguridad', () => {
     const json = await exportBackupJson();
     await wipeAll();
     const s = await importBackup(json, 'replace');
-    expect(s).toEqual({ videos: 1, goals: 1, shopping: 1 });
+    expect(s).toEqual({ videos: 1, goals: 1, shopping: 1, appointments: 0 });
     expect((await getDb().videos.get(v.id))?.title).toBe('Video');
   });
 
@@ -161,7 +161,7 @@ describe('actualización desde DIGESTA', () => {
 
     const db = openDbForTests(name);
     await db.open();
-    expect(db.tables.map((t) => t.name).sort()).toEqual(['goals', 'routines', 'settings', 'shopping', 'videos']);
+    expect(db.tables.map((t) => t.name).sort()).toEqual(['appointments', 'goals', 'routines', 'settings', 'shopping', 'videos']);
     expect((await db.goals.get('g1'))?.done).toBe(true);
     const { getSettings } = await import('@/db/repo');
     expect(await getSettings()).toEqual({ theme: 'oscuro', welcomed: false });

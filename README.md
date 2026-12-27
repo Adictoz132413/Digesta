@@ -6,19 +6,24 @@ Aplicación web personal, instalable en Android (PWA), para guardar los videos d
 - **Metas para tachar** con lo que el video recomienda hacer, organizadas por tema (alimentación, sueño, suplementos, péptidos…) o por video.
 - **Recetas paso a paso** de los videos de cocina: ingredientes con cantidades, pasos, consejos, modo cocina (la pantalla no se apaga) y **lista de compras**.
 - **Notas propias** y favoritos.
+- **Citas médicas**: las que vienen y las que faltan por agendar.
 
 (Antes se llamaba DIGESTA y era un diario digestivo. Al actualizar se borran las tablas del diario y se conservan las metas.)
 
 ## Versiones
 
 - **Vitalia** (la normal): sólo recetas. Inicio, Recetas y Compras.
-- **Vitalia Pro**: además, mi rutina, resumen de videos de salud, metas y biblioteca por temas. Quien ya usaba la app queda en Pro solo; en un teléfono nuevo se activa con un código en **Ajustes**. Es un interruptor local (`src/lib/edition.ts`), no una protección.
+- **Vitalia Pro**: además, mi rutina, citas médicas, resumen de videos de salud, metas y biblioteca por temas. Quien ya usaba la app queda en Pro solo; en un teléfono nuevo se activa con un código en **Ajustes**. Es un interruptor local (`src/lib/edition.ts`), no una protección.
 
 Por ahora la separación está apagada (`EDITIONS_ON = false`): todos ven todo mientras se ensaya la app.
 
 ## Mi rutina
 
 Pestaña **Rutina**: se sube el PDF o se pega el texto de una rutina personal y Claude la ordena en horario del día (para marcar, con lo que toca ahora arriba), meriendas con calorías y proteína (la elegida se manda a Compras), notas cortas y un plan con fechas y una lista para marcar. Se guarda sólo en el teléfono y va en la copia de seguridad.
+
+## Citas médicas
+
+Pestaña **Citas**: se anota con quién o para qué es la cita, la fecha y la hora, el médico, el lugar y notas (qué llevar, qué preguntar). Una cita sin fecha queda en **Por agendar** hasta que se la pongan; la más cercana aparece también en Inicio, y al ir se marca como asistida. La fecha y la hora se eligen con listas, sin los selectores nativos de Android. Se guardan sólo en el teléfono y van en la copia de seguridad. Vitalia no envía notificaciones.
 
 ## Cómo se usa
 
