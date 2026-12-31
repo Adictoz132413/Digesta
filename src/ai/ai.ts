@@ -4,7 +4,7 @@
  * Sólo se envía el texto del video (transcripción, título y descripción). Nada más sale del teléfono. La clave se guarda sólo en
  * este dispositivo y no va en las copias de seguridad.
  */
-import type { GoalCategory, VideoTopic } from '@/domain/types';
+import type { GoalCategory, RecipeMeal, RecipeStage, VideoTopic } from '@/domain/types';
 
 export type AiModel = 'claude-opus-5-5';
 
@@ -68,6 +68,10 @@ export interface VideoAnalysis {
     ingredients: { item: string; quantity?: string }[];
     steps: string[];
     tips: string[];
+    /** Etapa para la que el video presenta la receta, si lo dice. */
+    stage?: RecipeStage;
+    /** Comidas del día para las que el video presenta la receta, si lo dice. */
+    meals?: RecipeMeal[];
   };
 }
 

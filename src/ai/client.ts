@@ -8,7 +8,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import * as z from 'zod/v4';
 import { AiError, type AiPrefs, type AnalyzeInput, type RoutineDraft, type RoutineInput, type VideoAnalysis } from './ai';
-import { GOAL_CATEGORIES, VIDEO_TOPICS } from '@/domain/types';
+import { GOAL_CATEGORIES, RECIPE_MEALS, RECIPE_STAGES, VIDEO_TOPICS } from '@/domain/types';
 
 const txt = () => z.string().catch('');
 const pick = <T extends readonly [string, ...string[]]>(values: T, d: T[number]) => z.enum(values).catch(d);
@@ -28,6 +28,8 @@ export const Wire = z.object({
       ingredients: list(z.object({ item: txt(), quantity: txt() })),
       steps: list(z.string()),
       tips: list(z.string()),
+      stage: pick(['', ...RECIPE_STAGES] as const, ''),
+      meals: list(z.unknown()),
     })
     .nullable()
     .catch(null),
@@ -46,7 +48,7 @@ Reglas
 - summary: 2 a 4 frases con la idea central del video.
 - key_points: lo más importante, en frases cortas (3 a 10), en el orden del video, con datos concretos (cantidades, horarios) cuando el video los da.
 - goals: TODAS las acciones que el video recomienda hacer, comprar, tomar, comer, evitar o practicar, una por elemento, en imperativo corto («Tomar sol en la mañana»). detail: cantidades, horarios o forma exacta que dice el video y el minuto si aparece en el texto (o ""). category: uno de ${GOAL_CATEGORIES.join(', ')}. caution: "" salvo que la acción implique suplementos, péptidos, hormonas, medicamentos, ayunos largos, dosis altas, aparatos eléctricos o algo con riesgo real; ahí una advertencia breve, neutral y verdadera (estado regulatorio, solidez de la evidencia, para quién es riesgoso) sugiriendo consultarlo con un médico. No moralices ni te niegues. En una receta, goals puede quedar vacío salvo que el video dé consejos de salud aparte.
-- recipe: si el video enseña a preparar algo, la receta completa: name, servings y time (como los diga el video, o ""), ingredients con item y quantity exactamente como los dice el video (quantity "" si no la dice), steps en orden y bien explicados, tips (trucos o variaciones que menciona). Si no es una receta, recipe = null.
+- recipe: si el video enseña a preparar algo, la receta completa: name, servings y time (como los diga el video, o ""), ingredients con item y quantity exactamente como los dice el video (quantity "" si no la dice), steps en orden y bien explicados, tips (trucos o variaciones que menciona), stage (la etapa para la que el video presenta la receta: «volumen» si es para subir de peso o ganar masa muscular —alta en calorías, superávit—, «definicion» si es para bajar grasa —baja en calorías, déficit—, «ambas» si el video dice que sirve para las dos, y "" si el video no lo dice; no lo adivines), meals (las comidas del día para las que el video presenta la receta, de entre: desayuno, almuerzo, merienda —snack o media tarde— y cena; [] si no lo dice). Si no es una receta, recipe = null.
 - Ignora saludos, publicidad, patrocinios, etiquetas (#), enlaces, pedidos de suscribirse y anécdotas sin acción.
 
 Responde ÚNICAMENTE con un objeto JSON válido, sin texto antes ni después:
@@ -77,6 +79,9 @@ export function extractJson(text: string): unknown {
   return JSON.parse(text.slice(a, b + 1));
 }
 
+/** Las comidas del día que la app conoce, sin repetir y en orden; lo demás se descarta. */
+const mealsOf = (raw: unknown[]) => RECIPE_MEALS.filter((m) => raw.includes(m));
+
 /** Convierte la respuesta validada al formato de la app (sin textos vacíos). */
 export function fromWire(w: Wire, fallbackTitle?: string): VideoAnalysis {
   const s = (v: string) => v.trim() || undefined;
@@ -96,6 +101,8 @@ export function fromWire(w: Wire, fallbackTitle?: string): VideoAnalysis {
             ingredients: r.ingredients.filter((i) => i.item.trim()).map((i) => ({ item: i.item.trim(), quantity: s(i.quantity) })),
             steps: r.steps.map((x) => x.trim()).filter(Boolean),
             tips: r.tips.map((x) => x.trim()).filter(Boolean),
+            ...(r.stage ? { stage: r.stage } : {}),
+            ...(mealsOf(r.meals).length ? { meals: mealsOf(r.meals) } : {}),
           }
         : undefined,
   };

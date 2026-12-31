@@ -7,12 +7,12 @@ import { ArrowLeft, Check, ChefHat, Clock, Pencil, Play, ShoppingCart, Trash2, U
 import { useEffect, useRef, useState } from 'react';
 import { getDb } from '@/db/db';
 import { addIngredients } from '@/db/shopping';
-import { coverOf, deleteVideo, playerFor, updateVideo } from '@/db/videos';
+import { MEAL_ICON, MEAL_LABEL, STAGE_ICON, coverOf, deleteVideo, playerFor, setRecipeStage, toggleRecipeMeal, updateVideo } from '@/db/videos';
 import { PlayerFrame } from '@/features/videos/VideoPlayer';
-import type { Recipe } from '@/domain/types';
+import { RECIPE_MEALS, type Recipe, type RecipeMeal, type RecipeStage } from '@/domain/types';
 import { usePro } from '@/lib/edition';
 import { navigate, useRoute } from '@/lib/router';
-import { Button, Card, EmptyState, Field, IconButton, SectionTitle, Sheet, Switch, TextArea, cx, errorMessage, inputClass, useConfirm, useToast } from '@/components/ui';
+import { Button, Card, Chip, EmptyState, Field, IconButton, SectionTitle, Sheet, Switch, TextArea, cx, errorMessage, inputClass, useConfirm, useToast } from '@/components/ui';
 
 export function RecipeDetailScreen({ videoId }: { videoId: string }) {
   const toast = useToast();
@@ -47,6 +47,24 @@ export function RecipeDetailScreen({ videoId }: { videoId: string }) {
       toast(n ? `Agregué ${n} ${n === 1 ? 'ingrediente' : 'ingredientes'} a la lista de compras` : 'Esos ingredientes ya estaban en la lista', {
         action: { label: 'Ver lista', onClick: () => navigate('/compras') },
       });
+    } catch (e) {
+      toast(errorMessage(e), { tone: 'error' });
+    }
+  };
+
+  /** Marca la etapa; tocar la que ya está marcada la quita. */
+  const pickStage = async (s: RecipeStage) => {
+    try {
+      await setRecipeStage(video.id, r?.stage === s ? undefined : s);
+    } catch (e) {
+      toast(errorMessage(e), { tone: 'error' });
+    }
+  };
+
+  /** Marca o desmarca una comida del día (la receta puede servir para varias). */
+  const pickMeal = async (m: RecipeMeal) => {
+    try {
+      await toggleRecipeMeal(video.id, m);
     } catch (e) {
       toast(errorMessage(e), { tone: 'error' });
     }
@@ -143,6 +161,29 @@ export function RecipeDetailScreen({ videoId }: { videoId: string }) {
             </div>
           )}
 
+          <div className="mt-4">
+            <p id="rc-etapa" className="text-sm font-semibold">
+              ¿Para qué etapa es?
+            </p>
+            <div role="group" aria-labelledby="rc-etapa" className="mt-2 flex flex-wrap gap-2">
+              {STAGE_OPTIONS.map((o) => (
+                <Chip key={o.value} size="sm" selected={r.stage === o.value} onClick={() => void pickStage(o.value)}>
+                  {STAGE_ICON[o.value]} {o.label}
+                </Chip>
+              ))}
+            </div>
+            <p id="rc-comida" className="mt-3 text-sm font-semibold">
+              ¿Para qué comida?
+            </p>
+            <div role="group" aria-labelledby="rc-comida" className="mt-2 flex flex-wrap gap-2">
+              {RECIPE_MEALS.map((m) => (
+                <Chip key={m} size="sm" selected={!!r.meals?.includes(m)} onClick={() => void pickMeal(m)}>
+                  {MEAL_ICON[m]} {MEAL_LABEL[m]}
+                </Chip>
+              ))}
+            </div>
+          </div>
+
           <Card className="mt-4">
             <Switch checked={cooking.on} onChange={cooking.set} label="Modo cocina" description={cooking.supported ? 'La pantalla no se apaga mientras cocinas.' : 'Este navegador no permite mantener la pantalla encendida.'} />
           </Card>
@@ -226,6 +267,12 @@ export function RecipeDetailScreen({ videoId }: { videoId: string }) {
   );
 }
 
+const STAGE_OPTIONS: { value: RecipeStage; label: string }[] = [
+  { value: 'volumen', label: 'Volumen' },
+  { value: 'definicion', label: 'Definición' },
+  { value: 'ambas', label: 'Las dos' },
+];
+
 /** Ilustración para las recetas sin foto: variada, pero siempre la misma para cada receta. */
 const DISHES = ['🍲', '🥘', '🍛', '🥗', '🍽️', '🍳'];
 const dishFor = (name: string) => DISHES[[...name].reduce((n, c) => n + c.codePointAt(0)!, 0) % DISHES.length];
@@ -297,6 +344,9 @@ function RecipeEditor({ open, recipe, fallbackName, onClose, onSave }: { open: b
         }),
         steps: lines(steps),
         tips: lines(tips),
+        // La etapa y la comida se marcan en la pantalla de la receta; editar el texto no las borra
+        stage: recipe?.stage,
+        meals: recipe?.meals,
       });
     } catch (e) {
       setError(errorMessage(e));

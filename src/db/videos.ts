@@ -4,7 +4,7 @@
 import { getDb } from './db';
 import { clean, newId, validate, ValidationError } from './repo';
 import { videoSchema } from './schemas';
-import type { Recipe, Video, VideoTopic } from '@/domain/types';
+import { RECIPE_MEALS, RECIPE_STAGES, type Recipe, type RecipeMeal, type RecipeStage, type Video, type VideoTopic } from '@/domain/types';
 
 // ───────── Enlaces de YouTube ─────────
 
@@ -134,7 +134,43 @@ function cleanRecipe(r?: Recipe): Recipe | undefined {
     ingredients: r.ingredients.filter((i) => i.item.trim()).map((i) => ({ item: i.item.trim(), quantity: clean(i.quantity) })),
     steps: r.steps.map((s) => s.trim()).filter(Boolean),
     tips: r.tips.map((s) => s.trim()).filter(Boolean),
+    stage: RECIPE_STAGES.includes(r.stage as RecipeStage) ? r.stage : undefined,
+    meals: cleanMeals(r.meals),
   };
+}
+
+/** Comidas válidas, sin repetir y en el orden del día; sin ninguna, undefined. */
+export function cleanMeals(meals?: readonly string[]): RecipeMeal[] | undefined {
+  const out = RECIPE_MEALS.filter((m) => meals?.includes(m));
+  return out.length ? out : undefined;
+}
+
+// ───────── Etapa de las recetas: volumen o definición ─────────
+
+export const STAGE_LABEL: Record<RecipeStage, string> = { volumen: 'Volumen', definicion: 'Definición', ambas: 'Volumen y definición' };
+export const STAGE_ICON: Record<RecipeStage, string> = { volumen: '💪', definicion: '🔥', ambas: '💪🔥' };
+
+/** ¿La receta sirve para esa etapa? Las marcadas «ambas» salen en las dos. */
+export const inStage = (r: Pick<Recipe, 'stage'> | undefined, stage: 'volumen' | 'definicion') => r?.stage === stage || r?.stage === 'ambas';
+
+// ───────── Comida del día de las recetas ─────────
+
+export const MEAL_LABEL: Record<RecipeMeal, string> = { desayuno: 'Desayuno', almuerzo: 'Almuerzo', merienda: 'Merienda', cena: 'Cena' };
+export const MEAL_ICON: Record<RecipeMeal, string> = { desayuno: '🍳', almuerzo: '🍽️', merienda: '🥪', cena: '🌙' };
+
+/** Marca o desmarca una comida del día en la receta de un video (puede tener varias). */
+export async function toggleRecipeMeal(videoId: string, meal: RecipeMeal): Promise<Video> {
+  const prev = await getDb().videos.get(videoId);
+  if (!prev?.recipe) throw new ValidationError('Esa receta ya no existe');
+  const now = prev.recipe.meals ?? [];
+  return updateVideo(videoId, { recipe: { ...prev.recipe, meals: now.includes(meal) ? now.filter((m) => m !== meal) : [...now, meal] } });
+}
+
+/** Marca (o desmarca, con undefined) la etapa de la receta de un video. */
+export async function setRecipeStage(videoId: string, stage: RecipeStage | undefined): Promise<Video> {
+  const prev = await getDb().videos.get(videoId);
+  if (!prev?.recipe) throw new ValidationError('Esa receta ya no existe');
+  return updateVideo(videoId, { recipe: { ...prev.recipe, stage } });
 }
 
 export async function listVideos(): Promise<Video[]> {

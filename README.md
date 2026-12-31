@@ -4,7 +4,7 @@ Aplicación web personal, instalable en Android (PWA), para guardar los videos d
 
 - **Resumen y lo importante** de cada video.
 - **Metas para tachar** con lo que el video recomienda hacer, organizadas por tema (alimentación, sueño, suplementos, péptidos…) o por video.
-- **Recetas paso a paso** de los videos de cocina: ingredientes con cantidades, pasos, consejos, modo cocina (la pantalla no se apaga) y **lista de compras**.
+- **Recetas paso a paso** de los videos de cocina: ingredientes con cantidades, pasos, consejos, modo cocina (la pantalla no se apaga) y **lista de compras**, separadas por etapa (volumen o definición) y por comida del día.
 - **Notas propias** y favoritos.
 - **Citas médicas**: las que vienen y las que faltan por agendar.
 
@@ -24,6 +24,12 @@ Pestaña **Rutina**: se sube el PDF o se pega el texto de una rutina personal y 
 ## Citas médicas
 
 Pestaña **Citas**: se anota con quién o para qué es la cita, la fecha y la hora, el médico, el lugar y notas (qué llevar, qué preguntar). Una cita sin fecha queda en **Por agendar** hasta que se la pongan; la más cercana aparece también en Inicio, y al ir se marca como asistida. La fecha y la hora se eligen con listas, sin los selectores nativos de Android. Se guardan sólo en el teléfono y van en la copia de seguridad. Vitalia no envía notificaciones.
+
+## Recetas por etapa y por comida
+
+En **Recetas** cada receta se puede marcar con su etapa —**volumen** (subir masa muscular), **definición** (bajar grasa) o las dos— y con la comida del día para la que sirve (desayuno, almuerzo, merienda o cena). Arriba de la lista hay dos filas de botones para ver sólo una etapa o una comida; la etapa elegida se recuerda. Se marcan con un toque dentro de la receta, y en un video nuevo la IA las llena sola cuando el video lo dice.
+
+La app trae 22 recetas de shorts del canal BejaranoFit para armar la semana: 7 meriendas para volumen, 8 almuerzos y 7 cenas, cada una con su video (`src/domain/bejaranoRecipes.ts`). Dicen sólo lo que dice el video: las cantidades que el autor no menciona quedan sin dato. Se agregan una sola vez en un teléfono donde ya se usaba Vitalia; la que se borre no vuelve.
 
 ## Cómo se usa
 

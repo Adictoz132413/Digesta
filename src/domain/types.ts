@@ -19,6 +19,17 @@ export interface Ingredient {
   quantity?: string;
 }
 
+/**
+ * Etapa del plan a la que sirve una receta: «volumen» (subir masa muscular,
+ * comer de más), «definicion» (bajar grasa, comer de menos) o las dos.
+ */
+export const RECIPE_STAGES = ['volumen', 'definicion', 'ambas'] as const;
+export type RecipeStage = (typeof RECIPE_STAGES)[number];
+
+/** Comida del día para la que sirve una receta (puede servir para varias). */
+export const RECIPE_MEALS = ['desayuno', 'almuerzo', 'merienda', 'cena'] as const;
+export type RecipeMeal = (typeof RECIPE_MEALS)[number];
+
 export interface Recipe {
   name: string;
   /** "4 porciones" */
@@ -29,6 +40,10 @@ export interface Recipe {
   steps: string[];
   /** Consejos del video para la receta. */
   tips: string[];
+  /** Para qué etapa es; sin dato, la receta aún no está clasificada. */
+  stage?: RecipeStage;
+  /** Para qué comidas del día sirve (merienda = snack o media tarde). */
+  meals?: RecipeMeal[];
 }
 
 export interface Video {

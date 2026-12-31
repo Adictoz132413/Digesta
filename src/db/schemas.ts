@@ -2,7 +2,7 @@
  * Esquemas de validación (zod). Se usan al guardar y al importar copias de seguridad.
  */
 import { z } from 'zod';
-import { GOAL_CATEGORIES, VIDEO_TOPICS } from '@/domain/types';
+import { GOAL_CATEGORIES, RECIPE_MEALS, RECIPE_STAGES, VIDEO_TOPICS } from '@/domain/types';
 
 const id = z.string().min(1).max(64);
 const ms = z.number().int().nonnegative();
@@ -20,6 +20,9 @@ export const recipeSchema = z.object({
   ingredients: z.array(ingredientSchema).max(100),
   steps: z.array(z.string().trim().min(1).max(2000)).max(100),
   tips: z.array(z.string().trim().min(1).max(1000)).max(50),
+  // Una etapa desconocida (copia de otra versión) no tumba la receta: queda sin clasificar
+  stage: z.enum(RECIPE_STAGES).optional().catch(undefined),
+  meals: z.array(z.enum(RECIPE_MEALS)).max(RECIPE_MEALS.length).optional().catch(undefined),
 });
 
 export const videoSchema = z.object({

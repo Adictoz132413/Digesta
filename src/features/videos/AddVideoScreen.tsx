@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AiError, aiReady, analyzeVideo, type VideoAnalysis } from '@/ai/ai';
 import { getDb } from '@/db/db';
 import { addGoals } from '@/db/goals';
-import { addVideo, authorFromUrl, fetchVideoInfo, findVideoByUrl, normalizeVideoUrl, platformOf, syncGoalSource, updateVideo } from '@/db/videos';
+import { MEAL_LABEL, STAGE_ICON, STAGE_LABEL, addVideo, authorFromUrl, fetchVideoInfo, findVideoByUrl, normalizeVideoUrl, platformOf, syncGoalSource, updateVideo } from '@/db/videos';
 import { fetchTranscript, TranscriptError, transcriptReady } from '@/lib/transcript';
 import { fetchCover, fetchDetails } from '@/lib/details';
 import { usePro } from '@/lib/edition';
@@ -471,6 +471,11 @@ export function AddVideoScreen({ url: sharedUrl, videoId }: { url?: string; vide
                 {r.recipe.servings ? ` · ${r.recipe.servings}` : ''}
                 {r.recipe.time ? ` · ${r.recipe.time}` : ''}
               </span>
+              {(r.recipe.stage || r.recipe.meals) && (
+                <span className="block text-sm font-semibold text-primary">
+                  {[r.recipe.stage && `${STAGE_ICON[r.recipe.stage]} Etapa: ${STAGE_LABEL[r.recipe.stage].toLowerCase()}`, r.recipe.meals?.map((m) => MEAL_LABEL[m]).join(', ')].filter(Boolean).join(' · ')}
+                </span>
+              )}
               <span className="mt-1 block text-sm">{r.recipe.ingredients.map((i) => (i.quantity ? `${i.item} (${i.quantity})` : i.item)).join(', ')}</span>
             </span>
             {draft.cover && <img src={draft.cover} alt="" className="aspect-[3/4] w-20 shrink-0 rounded-xl object-cover" />}
