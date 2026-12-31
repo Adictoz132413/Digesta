@@ -23,6 +23,7 @@ export const recipeSchema = z.object({
   // Una etapa desconocida (copia de otra versión) no tumba la receta: queda sin clasificar
   stage: z.enum(RECIPE_STAGES).optional().catch(undefined),
   meals: z.array(z.enum(RECIPE_MEALS)).max(RECIPE_MEALS.length).optional().catch(undefined),
+  videoStart: z.number().int().min(1).max(86_400).optional().catch(undefined),
 });
 
 export const videoSchema = z.object({

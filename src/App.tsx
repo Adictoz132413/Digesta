@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { CalendarClock, ChefHat, Home, ListChecks, PlaySquare, Plus, Settings as SettingsIcon, ShoppingCart, Stethoscope } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { seedAppointmentsOnce } from '@/db/appointments';
-import { seedBejaranoRecipesOnce } from '@/db/seed';
+import { seedBejaranoRecipesOnce, seedBejaranoVolumenOnce } from '@/db/seed';
 import { deleteLegacyDemoDb, getDb } from '@/db/db';
 import { updateSettings } from '@/db/repo';
 import { initEdition, usePro } from '@/lib/edition';
@@ -79,6 +79,8 @@ function Shell() {
         await seedAppointmentsOnce().catch(() => undefined);
         // Las recetas de la semana (una sola vez); igual: si falla, la app abre.
         await seedBejaranoRecipesOnce().catch(() => undefined);
+        // Las recetas de volumen que se pidieron después (también una sola vez).
+        await seedBejaranoVolumenOnce().catch(() => undefined);
         // Pedir almacenamiento persistente para que el navegador no borre los datos por falta de espacio.
         if (navigator.storage?.persist && !(await navigator.storage.persisted?.())) void navigator.storage.persist();
       } finally {

@@ -11,8 +11,8 @@ import { VideoThumb } from './common';
 type Playable = Pick<Video, 'url' | 'title' | 'youtubeId' | 'mediaId' | 'cover'>;
 
 /** El reproductor solo, ya cargado. Los videos verticales no ocupan más que la pantalla. */
-export function PlayerFrame({ video }: { video: Playable }) {
-  const player = playerFor(video);
+export function PlayerFrame({ video, start }: { video: Playable; start?: number }) {
+  const player = playerFor(video, start);
   if (!player) return null;
   return (
     <div className="flex justify-center overflow-hidden rounded-2xl bg-black">

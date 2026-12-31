@@ -36,6 +36,8 @@ export function VideoCard({ video, goals }: { video: Video; goals?: { done: numb
       <span className="min-w-0 flex-1 py-0.5">
         <span className="line-clamp-2 font-semibold leading-snug">{video.title}</span>
         {video.channel && <span className="mt-0.5 block truncate text-xs text-muted">{video.channel}</span>}
+        {/* Varias recetas pueden salir del mismo video largo: el nombre las distingue */}
+        {video.recipe?.videoStart ? <span className="mt-0.5 block truncate text-xs font-semibold text-primary">{video.recipe.name}</span> : null}
         <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-muted">
           <span>
             {TOPIC_ICON[video.topic]} {video.topic}

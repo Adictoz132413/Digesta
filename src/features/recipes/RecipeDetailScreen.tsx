@@ -7,7 +7,7 @@ import { ArrowLeft, Check, ChefHat, Clock, Pencil, Play, ShoppingCart, Trash2, U
 import { useEffect, useRef, useState } from 'react';
 import { getDb } from '@/db/db';
 import { addIngredients } from '@/db/shopping';
-import { MEAL_ICON, MEAL_LABEL, STAGE_ICON, coverOf, deleteVideo, playerFor, setRecipeStage, toggleRecipeMeal, updateVideo } from '@/db/videos';
+import { MEAL_ICON, MEAL_LABEL, STAGE_ICON, clock, coverOf, deleteVideo, playerFor, setRecipeStage, toggleRecipeMeal, updateVideo } from '@/db/videos';
 import { PlayerFrame } from '@/features/videos/VideoPlayer';
 import { RECIPE_MEALS, type Recipe, type RecipeMeal, type RecipeStage } from '@/domain/types';
 import { usePro } from '@/lib/edition';
@@ -137,6 +137,7 @@ export function RecipeDetailScreen({ videoId }: { videoId: string }) {
                   <Play size={16} fill="currentColor" /> Ver el video
                 </Button>
               )}
+              {!watching && canPlay && r.videoStart ? <p className="mt-1 text-xs text-muted">En el video, esta receta empieza en el minuto {clock(r.videoStart)}.</p> : null}
             </div>
             {!cover && !watching && (
               <div aria-hidden="true" className="flex aspect-square w-28 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-soft to-surface-3 text-5xl sm:w-36">
@@ -154,7 +155,7 @@ export function RecipeDetailScreen({ videoId }: { videoId: string }) {
           </div>
           {watching && (
             <div className="mt-3">
-              <PlayerFrame video={video} />
+              <PlayerFrame video={video} start={r.videoStart} />
               <Button size="sm" variant="ghost" className="mt-1" onClick={() => setWatching(false)}>
                 <X size={16} /> Cerrar el video
               </Button>
@@ -347,6 +348,7 @@ function RecipeEditor({ open, recipe, fallbackName, onClose, onSave }: { open: b
         // La etapa y la comida se marcan en la pantalla de la receta; editar el texto no las borra
         stage: recipe?.stage,
         meals: recipe?.meals,
+        videoStart: recipe?.videoStart,
       });
     } catch (e) {
       setError(errorMessage(e));

@@ -31,6 +31,8 @@ En **Recetas** cada receta se puede marcar con su etapa —**volumen** (subir ma
 
 La app trae 22 recetas de shorts del canal BejaranoFit para armar la semana: 7 meriendas para volumen, 8 almuerzos y 7 cenas, cada una con su video (`src/domain/bejaranoRecipes.ts`). Dicen sólo lo que dice el video: las cantidades que el autor no menciona quedan sin dato. Se agregan una sola vez en un teléfono donde ya se usaba Vitalia; la que se borre no vuelve.
 
+Después se sumó una segunda tanda de 36 recetas para la etapa de volumen (`src/domain/bejaranoVolumen.ts`), pensada para ir probándolas y borrar las que no sienten bien: desayunos, meriendas, almuerzos y cenas, sacados sobre todo de los videos largos del mismo canal (dietas y desayunos para ganar masa muscular). Un video largo trae varias recetas: cada una queda como receta aparte y **Ver el video** arranca en el minuto donde empieza. Llegan igual que las primeras: una sola vez, arriba de las que ya había.
+
 ## Cómo se usa
 
 1. **Agregar un video**: pega el enlace (YouTube corto o largo, TikTok, Instagram, X o Facebook) o, con la app instalada, usa **Compartir → Vitalia**.

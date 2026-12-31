@@ -44,6 +44,8 @@ export interface Recipe {
   stage?: RecipeStage;
   /** Para qué comidas del día sirve (merienda = snack o media tarde). */
   meals?: RecipeMeal[];
+  /** Segundo del video en el que empieza esta receta (videos largos con varias recetas). */
+  videoStart?: number;
 }
 
 export interface Video {

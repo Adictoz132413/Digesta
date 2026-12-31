@@ -5,7 +5,7 @@
 import { getDb } from './db';
 import { seedPresetsOnce } from './goals';
 import { getSettings } from './repo';
-import { addVideo, findVideoByUrl } from './videos';
+import { addVideo, findVideoByUrl, normalizeVideoUrl } from './videos';
 
 export async function seedStarterContent() {
   await seedPresetsOnce();
@@ -27,6 +27,20 @@ export async function seedStarterContent() {
 }
 
 const RECIPES_KEY = 'vitalia:recetas-bejarano';
+const VOLUMEN_KEY = 'vitalia:recetas-bejarano-2';
+
+/** ¿Ya se usaba Vitalia en este teléfono? En uno nuevo no se agrega contenido. */
+async function alreadyUsed() {
+  const db = getDb();
+  return (
+    (await getSettings()).welcomed ||
+    (await db.videos.count()) > 0 ||
+    (await db.goals.count()) > 0 ||
+    (await db.routines.count()) > 0 ||
+    (await db.shopping.count()) > 0 ||
+    (await db.appointments.count()) > 0
+  );
+}
 
 /**
  * Las recetas de la semana que la persona pidió guardar (shorts de
@@ -43,15 +57,8 @@ export async function seedBejaranoRecipesOnce() {
   } catch {
     return;
   }
+  if (!(await alreadyUsed())) return;
   const db = getDb();
-  const used =
-    (await getSettings()).welcomed ||
-    (await db.videos.count()) > 0 ||
-    (await db.goals.count()) > 0 ||
-    (await db.routines.count()) > 0 ||
-    (await db.shopping.count()) > 0 ||
-    (await db.appointments.count()) > 0;
-  if (!used) return;
   const { BEJARANO_RECIPES } = await import('@/domain/bejaranoRecipes');
   const now = Date.now();
   for (const [i, s] of BEJARANO_RECIPES.entries()) {
@@ -59,5 +66,37 @@ export async function seedBejaranoRecipesOnce() {
     const v = await addVideo({ url: s.url, title: s.title, channel: s.channel, topic: 'Recetas', summary: s.summary, recipe: s.recipe, analyzed: true });
     // En la lista va primero lo más nuevo: así quedan en el orden en que están escritas
     await db.videos.update(v.id, { createdAt: now - i, updatedAt: now - i });
+  }
+}
+
+/**
+ * Segunda tanda: las recetas de volumen que la persona pidió para irlas
+ * probando y quedarse con las que le sienten bien (videos largos y shorts de
+ * BejaranoFit). Un video largo trae varias recetas y cada una se guarda aparte,
+ * con el segundo en que empieza; por eso aquí no basta con mirar si el video
+ * ya está guardado: se salta la receta que ya estaba (mismo video y mismo
+ * nombre) y, cuando la receta es el video entero, el video que ya estaba.
+ * Igual que la primera: una sola vez, sólo donde ya se usaba Vitalia, y la
+ * que se borre no vuelve sola. Quedan arriba de las que ya había.
+ */
+export async function seedBejaranoVolumenOnce() {
+  try {
+    if (localStorage.getItem(VOLUMEN_KEY)) return;
+    localStorage.setItem(VOLUMEN_KEY, '1');
+  } catch {
+    return;
+  }
+  if (!(await alreadyUsed())) return;
+  const db = getDb();
+  const { BEJARANO_VOLUMEN } = await import('@/domain/bejaranoVolumen');
+  const saved = await db.videos.toArray();
+  const newest = saved.reduce((max, v) => Math.max(max, v.createdAt), 0);
+  const top = Math.max(Date.now(), newest + BEJARANO_VOLUMEN.length);
+  for (const [i, s] of BEJARANO_VOLUMEN.entries()) {
+    const { url, youtubeId } = normalizeVideoUrl(s.url);
+    const same = saved.filter((v) => (youtubeId ? v.youtubeId === youtubeId : v.url === url));
+    if (s.recipe.videoStart ? same.some((v) => v.recipe?.name === s.recipe.name) : same.length > 0) continue;
+    const v = await addVideo({ url: s.url, title: s.title, channel: s.channel, topic: 'Recetas', summary: s.summary, recipe: s.recipe, analyzed: true });
+    await db.videos.update(v.id, { createdAt: top - i, updatedAt: top - i });
   }
 }

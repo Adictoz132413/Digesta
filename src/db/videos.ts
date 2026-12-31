@@ -60,9 +60,12 @@ export const embedUrl = (id: string) => `https://www.youtube-nocookie.com/embed/
 /** Imagen del video: la portada guardada o la miniatura de YouTube. */
 export const coverOf = (v: Pick<Video, 'youtubeId' | 'cover'>): string | undefined => v.cover ?? (v.youtubeId ? thumbnailUrl(v.youtubeId) : undefined);
 
-/** Reproductor para ver el video dentro de la app; undefined si hay que abrirlo afuera. */
-export function playerFor(v: Pick<Video, 'url' | 'youtubeId' | 'mediaId'>): { src: string; vertical: boolean } | undefined {
-  if (v.youtubeId) return { src: `${embedUrl(v.youtubeId)}&autoplay=1`, vertical: false };
+/**
+ * Reproductor para ver el video dentro de la app; undefined si hay que abrirlo
+ * afuera. Con `start`, el de YouTube arranca en ese segundo.
+ */
+export function playerFor(v: Pick<Video, 'url' | 'youtubeId' | 'mediaId'>, start?: number): { src: string; vertical: boolean } | undefined {
+  if (v.youtubeId) return { src: `${embedUrl(v.youtubeId)}&autoplay=1${start && start > 0 ? `&start=${Math.floor(start)}` : ''}`, vertical: false };
   const p = platformOf(v.url);
   if (p === 'TikTok') {
     const id = v.url.match(/\/video\/(\d{10,})/)?.[1] ?? v.mediaId?.match(/^\d{10,}$/)?.[0];
@@ -136,8 +139,12 @@ function cleanRecipe(r?: Recipe): Recipe | undefined {
     tips: r.tips.map((s) => s.trim()).filter(Boolean),
     stage: RECIPE_STAGES.includes(r.stage as RecipeStage) ? r.stage : undefined,
     meals: cleanMeals(r.meals),
+    videoStart: typeof r.videoStart === 'number' && Number.isInteger(r.videoStart) && r.videoStart > 0 && r.videoStart <= 86_400 ? r.videoStart : undefined,
   };
 }
+
+/** Segundos como minuto:segundo (82 → «1:22»), para decir dónde empieza una receta en su video. */
+export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 /** Comidas válidas, sin repetir y en el orden del día; sin ninguna, undefined. */
 export function cleanMeals(meals?: readonly string[]): RecipeMeal[] | undefined {
